@@ -1,0 +1,14 @@
+#!/bin/busybox ash
+# 設定アプリから呼ばれ、編集済みの設定 (*.edit) を USB と動作中の設定に反映する
+. /opt/kiosk/lib.sh
+cd /etc/kiosk || exit 1
+usb_mount rw || exit 1
+ok=1
+sed 's/\r$//; s/$/\r/' kiosk.conf.edit > /mnt/kiosk/kiosk.new && mv /mnt/kiosk/kiosk.new /mnt/kiosk/kiosk.conf || ok=0
+if [ -f pin.edit ]; then cp pin.edit /mnt/kiosk/pin.new && mv /mnt/kiosk/pin.new /mnt/kiosk/pin.dat || ok=0; fi
+usb_umount || ok=0
+[ $ok = 1 ] || { log "設定の保存に失敗しました"; exit 1; }
+mv kiosk.conf.edit kiosk.conf
+[ -f pin.edit ] && mv pin.edit pin
+chmod 600 kiosk.conf pin 2>/dev/null
+log "設定を保存しました"

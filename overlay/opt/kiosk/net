@@ -1,0 +1,89 @@
+#!/bin/busybox ash
+# ネットワーク接続と時刻合わせ(バックグラウンドで実行)
+. /opt/kiosk/lib.sh
+ssid=$(conf WIFI_SSID) ip=$(conf IP) wlan=
+if [ -n "$ssid" ]; then
+	load_wifi && wlan=$(find_wlan)
+	if [ -n "$wlan" ]; then
+		hex=$(printf '%s' "$ssid" | od -An -tx1 | tr -d ' \n')
+		pass=$(conf WIFI_PASS)
+		umask 077
+		{
+			echo "country=JP"
+			echo "network={"
+			echo "	ssid=$hex"
+			echo "	scan_ssid=1"
+			if [ -z "$pass" ]; then
+				echo "	key_mgmt=NONE"
+			else
+				echo "	key_mgmt=WPA-PSK WPA-PSK-SHA256 SAE"
+				echo "	ieee80211w=1"
+				echo "	psk=\"$pass\""
+			fi
+			echo "}"
+		} > /etc/kiosk/wpa.conf
+		umask 022
+		ifconfig "$wlan" up
+		wpa_supplicant -B -D nl80211,wext -i "$wlan" -c /etc/kiosk/wpa.conf >> /var/log/kiosk.log 2>&1
+	else
+		log "Wi-Fi 機器が見つかりません"
+	fi
+fi
+
+# 有線 LAN のうち、ケーブルがつながっている物 (なければ最初の物)
+wired() {
+	local d first=
+	for d in /sys/class/net/*; do
+		[ -e "$d/device" ] && [ ! -d "$d/phy80211" ] && [ ! -d "$d/wireless" ] || continue
+		first=${first:-${d##*/}}
+		[ "$(cat "$d/carrier" 2>/dev/null)" = 1 ] && { echo "${d##*/}"; return; }
+	done
+	echo "$first"
+}
+dhcp() { udhcpc -b -t 5 -T 2 -A 5 -i "$1" -x "hostname:$(hostname)" >/dev/null 2>&1; }
+if [ -n "$ip" ]; then
+	dev=$wlan n=0
+	while [ -z "$wlan" ] && [ $n -lt 100 ]; do
+		for d in /sys/class/net/*; do [ -e "$d/device" ] && ifconfig "${d##*/}" up 2>/dev/null; done
+		dev=$(wired); [ -n "$dev" ] && [ "$(cat /sys/class/net/$dev/carrier 2>/dev/null)" = 1 ] && break
+		n=$((n+1)); usleep 100000
+	done
+	addr=${ip%/*} len=24
+	case $ip in */*) len=${ip#*/} ;; esac
+	if [ -n "$dev" ]; then
+		ifconfig "$dev" "$addr" netmask "$(ipcalc -m "$addr/$len" | cut -d= -f2)" up
+		[ -n "$(conf GATEWAY)" ] && route add default gw "$(conf GATEWAY)"
+	fi
+	: > /etc/resolv.conf
+	for d in $(conf DNS "$(conf GATEWAY)" | tr ',' ' '); do echo "nameserver $d" >> /etc/resolv.conf; done
+else
+	[ -n "$wlan" ] && dhcp "$wlan" &
+	# 有線 LAN は、後から見つかった物も含めて DHCP をかける
+	(
+		done=" " n=0
+		while [ $n -lt 300 ]; do
+			for d in /sys/class/net/*; do
+				i=${d##*/}
+				[ -e "$d/device" ] && [ ! -d "$d/phy80211" ] && [ ! -d "$d/wireless" ] || continue
+				case $done in *" $i "*) continue ;; esac
+				done="$done$i "; ifconfig "$i" up; dhcp "$i" &
+			done
+			n=$((n+1)); [ $n -lt 100 ] && usleep 100000 || sleep 1
+		done
+	) &
+fi
+
+# TLS 証明書の検証には正しい時刻が必要なので、つながり次第 NTP で合わせる
+n=0; while ! has_net && [ $n -lt 300 ]; do n=$((n+1)); sleep 1; done
+has_net && log "ネットワーク接続" || log "ネットワークに接続できません"
+ntp=$(conf NTP_SERVER ntp.nict.jp)
+if timeout 20 ntpd -n -q -p "$ntp" >/dev/null 2>&1; then
+	log "NTP で時刻を合わせました"
+else
+	# NTP が遮断されているネットワークでは HTTP の Date ヘッダーで代用
+	for u in http://www.nict.go.jp/ http://www.google.com/ "$(conf URL | sed 's/^https:/http:/')"; do
+		d=$(timeout 10 wget -S -O /dev/null "$u" 2>&1 | sed -n 's/^ *[Dd]ate: *//p' | head -n 1 | tr -d '\r')
+		[ -n "$d" ] && date -u -D '%a, %d %b %Y %H:%M:%S' -s "$d" >/dev/null 2>&1 && log "HTTP で時刻を合わせました ($u)" && break
+	done
+fi
+ntpd -p "$ntp" 2>/dev/null

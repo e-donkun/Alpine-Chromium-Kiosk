@@ -1,0 +1,67 @@
+#!/bin/busybox sh
+# 起動の最初の段階。起動したドライブの FAT32 を見つけ、/kiosk/<版>/ のファイルからシステムを始める。
+# ドライブの名前 (ラベル) や区切り方には依存しない
+export PATH=/bin
+/bin/busybox --install -s /bin
+mount -t devtmpfs dev /dev; mount -t proc proc /proc; mount -t sysfs sys /sys
+mount -t tmpfs -o mode=755 run /run
+mkdir -p /run/media /run/sfs/system /run/sfs/browser /run/sfs/base /run/rw /new
+arg() { sed -n "s/.*\b$1=\([^ ]*\).*/\1/p" /proc/cmdline; }
+ver=$(arg kiosk.ver)
+# 起動ドライブになり得る機器のドライバーを同時に読み込む
+for m in "xhci_pci" "ehci_pci uhci_hcd ohci_pci" "vmd nvme" "ahci" "sdhci_pci sdhci_acpi rtsx_pci_sdmmc rtsx_usb_sdmmc" "squashfs overlay"; do modprobe -a $m 2>/dev/null & done
+modprobe usb_storage delay_use=0
+modprobe -a loop vfat nls_cp437 nls_utf8 nls_iso8859-1 uas sd_mod mmc_block efivarfs 2>/dev/null
+# 起動プログラムが教えてくれる、起動した区画の番号。USB と SSD の両方に入っていても取り違えない
+mount -t efivarfs none /sys/firmware/efi/efivars 2>/dev/null
+uuid=$(cat /sys/firmware/efi/efivars/LoaderDevicePartUUID-* 2>/dev/null | tail -c +5 | tr -d '\000' | tr A-F a-f)
+ls /sys/firmware/efi/efivars/LoaderInfo-* >/dev/null 2>&1 && known=1 || known=
+umount /sys/firmware/efi/efivars 2>/dev/null
+n=0 found=
+while [ -z "$found" ]; do
+	for d in /sys/class/block/*; do
+		p=$(sed -n 's/^PARTUUID=//p' $d/uevent | tr A-F a-f); d=${d##*/}
+		case $d in loop*|ram*|zram*|sr*) continue ;; esac
+		# 10 秒たっても見つからなければ、番号にこだわらず探す
+		if [ $n -lt 200 ]; then
+			if [ -n "$uuid" ]; then [ "$p" = "$uuid" ] || continue
+			# 番号が分かるのは GPT 形式だけ。分からなければ、普通の USB メモリ (MBR か区切りなし) から起動している
+			elif [ -n "$known" ] && [ ${#p} = 36 ]; then continue; fi
+		fi
+		mount -t vfat -o ro,umask=077,iocharset=utf8 /dev/$d /run/media 2>/dev/null || continue
+		[ -f "/run/media/kiosk/$ver/system.sfs" ] && { found=$d; break; }
+		umount /run/media
+	done
+	[ -n "$found" ] && break
+	n=$((n+1)); usleep 50000
+	if [ $n = 600 ]; then
+		echo; echo "The kiosk files (kiosk/$ver) were not found."
+		echo "Copy all files to the FAT32 partition again."
+	fi
+	[ $n -ge 2400 ] && reboot -f
+done
+# 起動中の画面 (背景の色と splash.png)。後の段階でも描き直すので /run に写しておく
+sed -n 's/\r$//; s/^[[:space:]]*SPLASH_COLOR[[:space:]]*=[[:space:]]*\(#*[0-9A-Fa-f]*\).*/\1/p' /run/media/kiosk.conf 2>/dev/null | tail -n 1 > /run/splash.color
+[ -s /run/splash.color ] || echo '#0078D7' > /run/splash.color
+cp /run/media/splash.png /run/splash.png 2>/dev/null
+splash-fb "$(cat /run/splash.color)" /run/splash.png 2>/dev/null &
+src=/run/media/kiosk/$ver
+# COPY_TO_RAM=yes : 起動は遅くなるが、起動後に USB を抜ける
+if grep -q '^[[:space:]]*COPY_TO_RAM[[:space:]]*=[[:space:]]*yes' /run/media/kiosk.conf 2>/dev/null; then
+	need=$(du -kc $src/*.sfs | tail -n 1 | cut -f1); have=$(awk '/MemTotal/{print $2}' /proc/meminfo)
+	if [ "$have" -gt $((need+1500000)) ]; then
+		mkdir /run/ram; mount -t tmpfs -o size=$((need+20000))k ram /run/ram
+		cp $src/*.sfs /run/ram/ && src=/run/ram && touch /run/in-ram
+	else
+		touch /run/ram-short
+	fi
+fi
+# 更新直後の版なら、何度か失敗した時点で起動プログラムが前の版に戻す
+err() { echo; echo "Cannot open $1. The file may be damaged; copy it again. Restarting in 10 seconds."; sleep 10; reboot -f; }
+wait
+for s in system browser base; do mount -t squashfs -o loop,ro $src/$s.sfs /run/sfs/$s || err $s.sfs; done
+mount -t tmpfs -o mode=755,size=60% rw /run/rw; mkdir /run/rw/up /run/rw/work
+mount -t overlay -o lowerdir=/run/sfs/browser:/run/sfs/base:/run/sfs/system,upperdir=/run/rw/up,workdir=/run/rw/work root /new || err overlay
+echo "$found" > /run/bootdev; echo "$ver" > /run/bootver
+for d in dev proc sys run; do mount -o move /$d /new/$d; done
+exec switch_root /new /sbin/init

@@ -1,0 +1,123 @@
+#!/bin/bash
+# システム一式を作る。PC でのビルド (build.sh) と、端末上の自動更新 (/opt/kiosk/update) の両方から使う。
+#   W=作業場所(リンクを作れるファイルシステム)  OUT=出力フォルダー  REL=Alpine の版  ID=この版の名前
+#   ASSETS=このフォルダーの中身一式  APK=apk コマンド
+#   OLD=今動いているシステム (更新のとき。変わらない物を使い回す)  OLDDIR=今の版のファイル置き場
+set -euo pipefail
+A=$ASSETS; M=${MIRROR:-https://dl-cdn.alpinelinux.org/alpine}; OLD=${OLD:-}
+SQ=(-noappend -quiet -no-progress -no-xattrs -comp zstd -Xcompression-level "${ZLEVEL:-19}" -b "${BLOCK:-256K}")
+[[ -z ${JOBS:-} ]] || SQ+=(-processors "$JOBS")
+. "$A/packages.conf"
+R=$W/root K=$W/kern F=$W/fw B=$W/browser D=$W/base I=$W/initrd
+apk() { local r=$1; shift; mkdir -p "$r"; "$APK" --arch x86_64 --keys-dir "$A/keys" ${CACHE:+--cache-dir "$CACHE"} --root "$r" --initdb \
+  -X "$M/$REL/main" -X "$M/$REL/community" "$@" > "$W/apk.log" 2>&1 || { tail -20 "$W/apk.log" >&2; return 1; }; }
+versions() { apk "$1" "${@:2}" add; apk "$1" "${@:2}" add --simulate $PKGS linux-lts linux-firmware-none; sed -nE 's/^\([ 0-9/]+\) Installing (.*) \((.*)\)$/\1 \2/p' "$W/apk.log" | sort; }
+for d in root kern fw browser base initrd sim; do rm -rf "${W:?}/$d"; done
+mkdir -p "$W/tmp" "$OUT"; export TMPDIR=$W/tmp
+
+versions "$W/sim" > "$W/packages"; [[ -s $W/packages ]] || { echo "パッケージの一覧を取得できません" >&2; exit 1; }
+[[ ${1:-} != check ]] || exit 0
+
+echo "パッケージを取得しています"
+apk "$R" add $PKGS
+# --- 使わない物を取り除く ---
+cp "$R/bin/busybox.static" "$W/busybox.static"
+ver=$(chroot "$R" /usr/lib/chromium/chromium --version 2>/dev/null | grep -o '[0-9][0-9.]*' | head -1); [[ -n $ver ]]
+( cd "$R"
+  rm -rf var/cache/* usr/lib/systemd usr/share/{man,doc,info,gtk-4.0,qt6,fonts/opensans,vala,gir-1.0,bash-completion,zsh,applications,X11/locale.bak} usr/lib/{qt6,gtk-4.0,libgtk-4*,libQt6*,girepository-1.0,cmake,pkgconfig}
+  rm -rf usr/bin/{gtk4-*,Xvfb,Xnest,busybox.static} bin/busybox.static usr/lib/mozc/mozc_tool usr/share/misc/magic* lib/apk etc/apk
+  rm -rf usr/share/icons/Adwaita/{cursors.bak,symbolic-up-to-32} usr/lib/chromium/{chromedriver,default_apps,*.info} usr/bin/chromedriver
+  find usr/lib/chromium/locales -type f ! -name 'ja.pak*' ! -name 'en-US.pak*' -delete
+  [[ ! -d usr/share/locale ]] || find usr/share/locale -mindepth 1 -maxdepth 1 ! -name ja ! -name 'locale.alias' -exec rm -rf {} +
+  # プログラムは、キオスクの処理から呼ぶ物だけを残す (busybox のコマンドはリンクなので対象外)
+  for f in $(find bin sbin usr/bin usr/sbin -maxdepth 1 -type f); do case ${f##*/} in
+    busybox|bbsuid|bwrap|bash|apk|mksquashfs|zstd|scanelf|cpio|mke2fs|mkfs.fat|sfdisk|efibootmgr|kmod|udevd|udevadm|Xorg|Xorg.wrap|X|xkbcomp|xauth|xset|xprintidle|openbox|fcitx5|pulseaudio|openssl|dbus-daemon|dbus-run-session|iw|wpa_supplicant|fc-cache|gtk-query-immodules-3.0|kiosk-settings) ;;
+    *) rm -f "$f" ;; esac; done
+  rm -rf usr/lib/{directfb-1.7-7,imlib2,gtk-2.0,vdpau,gnome-settings-daemon-3.0,llvm23,libproxy,pcsc,ts,gstreamer-1.0,libheif,pipewire-0.3,spa-0.2,jack,avahi} usr/libexec/{gstreamer-1.0,installed-tests} usr/share/{hwdata,iso-codes,xml,pipewire,spa-0.2,gstreamer-1.0,sounds,gettext,aclocal,pkgconfig}
+  rm -rf usr/share/fcitx5/{emoji,unicode,spell}
+  rm -f usr/lib/pulseaudio/modules/{module-rtp*,librtp*,libbluez*,module-bluez*,module-bluetooth*,module-roc*,module-jack*,module-gsettings*,module-lirc*,module-esound*,module-zeroconf*,module-raop*,libraop*,module-tunnel*}.so
+  rm -f usr/lib/fcitx5/lib{ibusfrontend,kimpanel,notifications,notificationitem,testfrontend,testim,testui,virtualkeyboard,wayland,waylandim,spell,emoji,unicode,quickphrase,imselector,clipboard}.so usr/lib/chromium/{ui_test.pak,chromium-launcher.sh}
+  find . -name '*.a' -delete; rm -f etc/udev/rules.d/*persistent-net* lib/udev/rules.d/*net-name-slot* usr/lib/udev/rules.d/*net-name-slot*
+)
+cp -r "$A/overlay/." "$R/"; mkdir -p "$R/opt/kiosk/assets"; cp -r "$A/." "$R/opt/kiosk/assets/"; cp "$A"/{kiosk-settings,splash-fb,splash-x} "$R/usr/bin/"; cp "$A/kiosk.conf" "$R/opt/kiosk/default.conf"
+chmod 755 "$R"/usr/bin/{kiosk-settings,splash-fb,splash-x} "$R"/opt/kiosk/{boot,session,user-session,setup,net,apply,info,save-conf,wifi-scan,parse-scan,update,install,mark-good}
+echo "Chromium $ver" > "$R/opt/kiosk/browser.version"; echo "Alpine Linux $(cat "$R/etc/alpine-release")" > "$R/opt/kiosk/os.version"
+echo "$ID" > "$R/opt/kiosk/id"; echo "$REL" > "$R/opt/kiosk/rel"; cp "$W/packages" "$R/opt/kiosk/packages"
+echo 'kiosk:x:1100:1100:kiosk:/home/kiosk:/bin/sh' >> "$R/etc/passwd"; echo 'kiosk:!:19000:0:99999:7:::' >> "$R/etc/shadow"; echo 'kiosk:x:1100:' >> "$R/etc/group"
+sed -i 's/^root:[^:]*:/root:!:/' "$R/etc/shadow"; rm -f "$R/etc/motd"; mkdir -p "$R"/{mnt/kiosk,run,proc,sys,dev,tmp,home,lib/modules,lib/firmware}
+cp "$R"/usr/share/wireless-regdb/regulatory.db* "$R/lib/firmware/" 2>/dev/null || :
+
+# --- 土台 (base): カーネル部品、ファームウェア、日本語のフォントと変換。大きいが、めったに変わらない ---
+mkdir -p "$D"/usr/{lib,share}
+if [[ -n $OLD ]]; then
+  ( cd "$OLD"; tar cf - usr/share/fonts/noto usr/lib/mozc usr/lib/fcitx5/fcitx5-mozc.so usr/share/fcitx5/{addon,inputmethod}/mozc.conf ) | tar xf - -C "$D"
+else
+  apk "$W/mozc" -X "$M/edge/testing" add --no-scripts fcitx5-mozc font-noto-cjk font-noto-emoji
+  ( cd "$W/mozc"; tar cf - usr/share/fonts/noto usr/lib/mozc/mozc_server usr/lib/fcitx5/fcitx5-mozc.so usr/share/fcitx5/{addon,inputmethod}/mozc.conf ) | tar xf - -C "$D"
+  rm -f "$D"/usr/share/fonts/noto/NotoSerifCJK-*.ttc; cp "$A/serif.otf" "$D/usr/share/fonts/noto/NotoSerifJP-Regular.otf"; rm -rf "$W/mozc"
+fi
+"$A/prune-libs" "$R" "$D"
+ls "$R"/usr/lib/libicu* >/dev/null 2>&1 || rm -rf "$R/usr/share/icu"
+chroot "$R" /usr/bin/gtk-query-immodules-3.0 --update-cache 2>/dev/null || :
+# 作った物が最低限動くことを確かめる
+chroot "$R" /usr/lib/chromium/chromium --version >/dev/null; [[ -e $R/usr/lib/libgtk-3.so.0 && -x $R/usr/libexec/Xorg && -x $R/usr/bin/openbox ]]
+
+kver() { sed -n 's/^linux-lts //p' "$1"; }
+if [[ -n $OLD && $(kver "$W/packages") == "$(kver "$OLD/opt/kiosk/packages")" ]]; then
+  echo "カーネルは変わっていないので、今の物を使います"
+  cp "$OLDDIR"/{vmlinuz,initrd,base.sfs} "$OUT/"; same_kernel=1
+else
+  same_kernel=
+  echo "カーネルを準備しています"
+  apk "$K" add --no-scripts linux-lts linux-firmware-none
+  kv=$(ls "$K/lib/modules"); km=$K/lib/modules/$kv; cp "$K/boot/vmlinuz-lts" "$OUT/vmlinuz"
+  cp -al "$km/kernel" "$W/tmp/kernel-all"; cp "$km/modules.dep" "$W/tmp/dep"
+  # PC のキオスクで使わない種類を除く
+  ( cd "$km/kernel"
+  rm -rf drivers/{infiniband,iio,staging,mtd,comedi,target,md,isdn,atm,fpga,crypto/{chelsio,cavium,marvell,qat,intel/qat},accel,misc/{habanalabs,genwqe},hwtracing,rapidio,ntb,pcmcia,dca,edac,ptp/ptp_ocp*,w1,mfd/*mt63*,scsi/{lpfc,qla2xxx,qla4xxx,bfa,be2iscsi,bnx2fc,bnx2i,megaraid,mpt3sas,mpi3mr,aic7xxx,aacraid,csiostor,cxgbi,fnic,snic,elx,smartpqi,qedf,qedi,pm8001,mvsas,isci,libsas,qlogicpti,esas2r,3w-*,aic94xx,fcoe,libfc*,iscsi*,libiscsi*,cxl*,BusLogic*,a100u2w*,advansys*,am53c974*,atp870u*,ch.ko,dc395x*,dmx3191d*,esp_scsi*,hptiop*,initio*,ipr*,ips*,mvumi*,qla1280*,raid_class*,scsi_debug*,scsi_transport_{fc,iscsi,srp,spi}*,sr_mod*,st.ko,stex*,sym53c8xx_2,wd719x*,xen*,hpsa*,arcmsr,device_handler}} \
+    drivers/media/{pci,dvb*,tuners,radio,test-drivers,firewire,mmc,i2c,platform,rc,cec} drivers/media/usb/{gspca,pwc,s2255,dvb*,em28xx,cx231xx,au0828,tm6000,b2c2,go7007,pvrusb2,hdpvr,ttusb*,siano,as102,stk1160,usbtv,msi2500,airspy,hackrf} \
+    drivers/net/ethernet/{mellanox,chelsio,qlogic,netronome,cavium,marvell/octeon*,emulex,brocade,broadcom/bnx2x,broadcom/bnxt,sfc,pensando,huawei,fungible,amazon,google,intel/ice,3com,8390,adaptec,cadence,dec,dlink,natsemi,sis,smsc,silan,rdc,ti,tehuti,via,xircom,xilinx,packetengines,intel/idpf,myricom,neterion,sun,cisco,wangxun,meta} \
+    drivers/net/{can,hamradio,arcnet,fddi,hippi,wan,ieee802154,plip,slip,ppp,wwan,thunderbolt,dsa} drivers/gpu/drm/i915/kvmgt.ko* drivers/{message,nvme/target,nvme/host/nvme-{rdma,fc,tcp,fabrics}.ko*,usb/{serial,gadget,atm,misc/sisusbvga},video/fbdev,power/supply,rpmsg,soundwire,spi,gnss,hwmon/pmbus,nfc,vfio,vdpa,vhost,xen,ufs,cxl,firewire,block/{drbd,rbd*,null_blk,rnbd}} \
+    drivers/net/wireless/{ti,atmel,intersil,rsi,quantenna,silabs,st} ../kernel/arch/x86/kvm \
+    fs/{btrfs,xfs,jfs,gfs2,ocfs2,ceph,nfs,nfsd,smb,afs,f2fs,ntfs3,reiserfs,bcachefs,ubifs,jffs2,nilfs2,orangefs,erofs,udf,isofs,hfs,hfsplus,minix,ufs,affs,befs,bfs,romfs,omfs,qnx*,lockd,dlm,zonefs,9p,coda,ecryptfs,netfs,cachefiles,fscache,exfat,gfs2} \
+    sound/pci/{echoaudio,mixart,pcxhr,rme9652,asihpi*,korg1212,vx222,cs46xx,ymfpci,emu10k1,trident,riptide,lola,lx6464es,aw2,ctxfi,oxygen,ice1712,cs5535audio,au88x0,ali5451,ca0106} sound/{soc,isa,firewire,pcmcia,parisc,x86} net/{netfilter,bridge,ipv4/netfilter,ipv6/netfilter,rxrpc,decnet,appletalk,phonet,caif,sctp,tipc,ceph,rds,openvswitch,batman-adv,can,dccp,bluetooth,nfc,6lowpan,ieee802154,mac802154,atm,ax25,netrom,rose,x25,lapb,sched,netfilter/ipvs,l2tp,smc,mptcp,sunrpc,9p,dsa,mpls,hsr,vmw_vsock}
+  )
+  # 残したドライバーが必要とする部品を消していたら戻す。画面・通信・入力・音に関係ない物は、その物ごと除く
+  sed 's/://' "$W/tmp/dep" | while read -r m deps; do
+    [[ -e $km/$m ]] || continue
+    for d in $deps; do [[ -e $km/$d ]] || case $m in
+      kernel/drivers/gpu/*|kernel/drivers/net/*|kernel/sound/*|kernel/drivers/hid/*|kernel/drivers/usb/*|kernel/drivers/input/*|kernel/net/*|kernel/fs/*|kernel/drivers/ata/*|kernel/drivers/mmc/*|kernel/drivers/platform/*|kernel/drivers/media/*)
+        mkdir -p "$(dirname "$km/$d")"; cp "$W/tmp/kernel-all/${d#kernel/}" "$km/$d" ;;
+      *) rm -f "$km/$m"; break ;; esac; done
+  done
+  rm -rf "$W/tmp/kernel-all"
+  find "$km" -name '*.ko.gz' -print0 | xargs -0 gunzip -f; rm -f "$km"/vmlinuz "$km"/modules.*.bin "$km/modules.dep"
+  depmod -a -e -F "$K/boot/System.map-$kv" -b "$K" "$kv" 2> "$W/depmod.err"
+  if grep -q 'unknown symbol' "$W/depmod.err"; then echo "カーネル部品が足りません:" >&2; head "$W/depmod.err" >&2; exit 1; fi
+  mkdir -p "$D/lib/modules"; cp -a "$km" "$D/lib/modules/"
+  kbranch() { kver "$1" | cut -d. -f1,2; }
+  if [[ -n $OLD && $(kbranch "$W/packages") == "$(kbranch "$OLD/opt/kiosk/packages")" ]]; then
+    cp -a "$OLD/lib/firmware" "$D/lib/"
+  else
+    apk "$F" add --no-scripts $(printf 'linux-firmware-%s ' $FW)
+    "$A/pick-firmware" "$D/lib/firmware" "$km" "$F/lib/firmware"; rm -rf "$F"
+  fi
+  # 起動の最初に読む小さな部品
+  mkdir -p "$I/bin" "$I/lib/modules/$kv" "$I/dev" "$I/proc" "$I/sys" "$I/run"
+  cp "$W/busybox.static" "$I/bin/busybox"; cp "$A/init" "$I/init"; cp "$A/splash-fb" "$I/bin/"; chmod 755 "$I/bin/splash-fb"; chmod 755 "$I/init" "$I/bin/busybox"
+  for m in $INITRD_MODULES; do
+    modprobe -d "$K" -S "$kv" --show-depends "$m" 2>/dev/null | awk '$1=="insmod"{print $2}' || :
+  done | sort -u | while read -r f; do d=$I/lib/modules/$kv/${f#*"$kv/"}; mkdir -p "$(dirname "$d")"; cp "$f" "$d"; done
+  for m in usb-storage vfat squashfs overlay nvme ahci xhci-pci; do find "$I" -name "$m.ko" | grep -q . || { echo "initrd に $m がありません" >&2; exit 1; }; done
+  cp "$km"/modules.{order,builtin,builtin.modinfo} "$I/lib/modules/$kv/"; depmod -b "$I" "$kv"
+  ( cd "$I"; find . | cpio -o -H newc -R 0:0 --quiet ) | zstd -19 -q > "$OUT/initrd"
+  rm -rf "$K" "$I"
+fi
+
+echo "ファイルにまとめています"
+mkdir -p "$B/usr/lib"; mv "$R/usr/lib/chromium" "$B/usr/lib/"
+mksquashfs "$B" "$OUT/browser.sfs" "${SQ[@]}"; rm -rf "$B"
+mksquashfs "$R" "$OUT/system.sfs" "${SQ[@]}"; rm -rf "$R"
+[[ -n $same_kernel ]] || mksquashfs "$D" "$OUT/base.sfs" "${SQ[@]}"; rm -rf "$D"
+( cd "$OUT"; sha256sum vmlinuz initrd system.sfs browser.sfs base.sfs > sha256 )
+echo "Chromium $ver"

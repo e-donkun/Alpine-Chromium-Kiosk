@@ -1,0 +1,9 @@
+#!/bin/busybox ash
+# 新しい版で正しく動いたので、試し起動の回数表示 (+3 など) を外して正式な版にする
+. /opt/kiosk/lib.sh
+[ ! -e /run/in-ram ] || exit 0
+v=$(cat /run/bootver)
+ls /run/media/loader/entries/kiosk-$v+*.conf >/dev/null 2>&1 || exit 0
+media_rw || exit 1
+mv /run/media/loader/entries/kiosk-$v+*.conf /run/media/loader/entries/kiosk-$v.conf && log "新しい版 $v の動作を確認しました"
+media_ro

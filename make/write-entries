@@ -1,0 +1,11 @@
+#!/bin/bash
+# 使い方: write-entries <ドライブ> <版の名前> [+3] : 起動メニューの項目を書く
+# "+3" は試し起動の回数。起動に 3 回失敗すると、起動プログラムが自動的に前の版を選ぶ
+set -e
+e=$1/loader/entries id=$2 try=${3:-}
+c="quiet loglevel=3 vt.global_cursor_default=0 net.ifnames=0 snd_intel_dspcfg.dsp_driver=1 panic=10 kiosk.ver=$id"
+entry() { printf 'title %s\r\nsort-key %s\r\nversion %s\r\nlinux /kiosk/%s/vmlinuz\r\ninitrd /kiosk/%s/initrd\r\noptions %s\r\n' "$3" "$2" "$id" "$id" "$id" "$c${4:+ $4}" > "$e/$1.conf"; }
+entry "kiosk-$id$try" a "Browser Kiosk"
+entry "z-settings-$id" b "Settings (PIN)" settings
+entry "z-safe-$id" c "Browser Kiosk (safe graphics)" nomodeset
+entry "z-maintenance-$id" d "Maintenance console (PIN)" maintenance

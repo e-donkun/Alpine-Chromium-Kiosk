@@ -1,0 +1,32 @@
+#!/bin/busybox ash
+# 起動時に root で一度だけ実行: 設定ファイルの読み込みと各種設定の生成
+. /opt/kiosk/lib.sh
+mkdir -p /etc/kiosk/certs /etc/kiosk/run
+cp /opt/kiosk/default.conf $CONF
+# --- 起動ドライブから設定を読む ---
+mkdir -p /mnt/kiosk
+if { [ -e /run/in-ram ] && mount -o move /run/media /mnt/kiosk; } || usb_mount ro; then
+	# UTF-8 BOM と CR はメモ帳対策で除去
+	sed '1s/^\xef\xbb\xbf//; s/\r$//' /mnt/kiosk/kiosk.conf > $CONF.new && [ -s $CONF.new ] && mv $CONF.new $CONF
+	cp /mnt/kiosk/certs/*.crt /mnt/kiosk/certs/*.pem /mnt/kiosk/certs/*.cer /etc/kiosk/certs/ 2>/dev/null
+	[ -f /mnt/kiosk/pin.dat ] && cp /mnt/kiosk/pin.dat /etc/kiosk/pin && chmod 600 /etc/kiosk/pin
+	umount /mnt/kiosk
+	log "設定を読み込みました"
+else
+	log "起動ドライブを読めないため既定の設定で起動します"
+	touch /etc/kiosk/nousb
+fi
+chmod 600 $CONF
+
+hostname "$(conf HOSTNAME kiosk | tr -cd 'A-Za-z0-9-')" >/dev/null
+
+# --- 時刻 ---
+ln -sf "/usr/share/zoneinfo/$(conf TIMEZONE Asia/Tokyo)" /etc/localtime
+# hwclock は割り込みを待てない機種で失敗するので sysfs から直接読む
+if [ "$(conf RTC_LOCALTIME yes)" = yes ] && [ -r /sys/class/rtc/rtc0/time ]; then
+	date -s "$(cat /sys/class/rtc/rtc0/date) $(cat /sys/class/rtc/rtc0/time)" >/dev/null
+fi
+
+/opt/kiosk/apply
+
+sysctl -w kernel.sysrq=0 >/dev/null 2>&1

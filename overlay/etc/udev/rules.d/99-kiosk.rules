@@ -1,0 +1,3 @@
+SUBSYSTEM=="sound", GROUP="kiosk", MODE="0660"
+SUBSYSTEM=="drm", KERNEL=="renderD*|card*", GROUP="kiosk", MODE="0660"
+SUBSYSTEM=="video4linux", GROUP="kiosk", MODE="0660"

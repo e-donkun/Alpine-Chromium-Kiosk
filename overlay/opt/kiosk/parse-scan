@@ -1,0 +1,4 @@
+#!/bin/busybox ash
+# iw の出力から SSID を取り出す。iw は日本語などを \xe3 の形で出すので元に戻す
+awk '/^BSS /{sig=-999} /^[ \t]*signal:/{sig=$2} /^[ \t]*SSID: /{sub(/^[ \t]*SSID: /,""); if ($0!="" && $0 !~ /^(\\x00)+$/) print sig "\t" $0}' |
+	sort -rn | cut -f2- | awk '!s[$0]++' | while IFS= read -r s; do printf '%b\n' "$s"; done

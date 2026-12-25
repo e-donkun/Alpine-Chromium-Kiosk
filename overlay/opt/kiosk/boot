@@ -1,0 +1,23 @@
+#!/bin/busybox ash
+# init から最初に呼ばれる。画面を早く出すため、待つ必要のない処理はすべて並行して進める
+. /opt/kiosk/lib.sh
+mkdir -p /dev/pts /dev/shm; mount -t devpts -o gid=5,mode=620 pts /dev/pts; mount -t tmpfs -o nosuid,nodev shm /dev/shm
+mount -t tmpfs -o nosuid,nodev,mode=1777,size=50% tmp /tmp
+mkdir -p /tmp/.X11-unix /tmp/.ICE-unix; chmod 1777 /tmp/.X11-unix /tmp/.ICE-unix
+hostname kiosk; ifconfig lo up
+udevd --daemon
+udevadm trigger --type=subsystems --action=add; udevadm trigger --type=devices --action=add
+(
+	# 画面のドライバーだけは、X を起動する前に読み込みを終えておく
+	if ! grep -qw nomodeset /proc/cmdline; then
+		for d in /sys/bus/pci/devices/*; do case $(cat $d/class) in 0x03*) modprobe -q -b "$(cat $d/modalias)" ;; esac; done
+	fi
+	splash-fb "$(cat /run/splash.color)" /run/splash.png 2>/dev/null
+	touch /run/gpu-ready
+) &
+/opt/kiosk/setup
+/opt/kiosk/net &
+/opt/kiosk/update loop &
+acpid 2>/dev/null
+# ブラウザ本体を先読みしておく
+(cat /usr/lib/chromium/chromium /usr/lib/chromium/*.pak /usr/lib/libgtk-3.so.0 > /dev/null 2>&1) &

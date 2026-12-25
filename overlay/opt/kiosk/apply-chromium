@@ -1,0 +1,33 @@
+# Chromium のポリシーを生成 (apply から読み込まれる)
+certs=
+for c in /etc/kiosk/certs/*; do
+	[ -f "$c" ] || continue
+	for fmt in PEM DER; do
+		b=$(openssl x509 -inform $fmt -in "$c" -outform DER 2>/dev/null | openssl base64 -A)
+		[ -n "$b" ] && certs="$certs${certs:+, }\"$b\"" && break
+	done
+done
+if [ -n "$sites" ]; then
+	block='"*"' allow=
+	for s in $sites; do allow="$allow${allow:+, }\"$s\""; done
+else
+	block='"file://*", "chrome://*", "view-source:*", "javascript://*"'
+	allow='"chrome://newtab", "chrome://new-tab-page", "chrome://new-tab-page-third-party", "chrome://downloads"'
+fi
+case $px in
+	'') proxy='"ProxyMode": "direct"' ;;
+	auto) proxy='"ProxyMode": "auto_detect"' ;;
+	http://*|https://*) proxy="\"ProxyMode\": \"pac_script\", \"ProxyPacUrl\": \"$(json "$px")\"" ;;
+	*) proxy="\"ProxyMode\": \"fixed_servers\", \"ProxyServer\": \"$(json "$px")\"" ;;
+esac
+u=$(json "$url")
+mkdir -p /etc/chromium/policies/managed
+{
+	echo '{'
+	echo "  \"HomepageLocation\": \"$u\", \"NewTabPageLocation\": \"$u\","
+	echo "  \"URLBlocklist\": [$block],"
+	echo "  \"URLAllowlist\": [$allow],"
+	echo "  \"ProxySettings\": { $proxy },"
+	[ -n "$certs" ] && echo "  \"CACertificates\": [$certs],"
+	tail -n +2 /opt/kiosk/chromium-policies.json
+} > /etc/chromium/policies/managed/kiosk.json

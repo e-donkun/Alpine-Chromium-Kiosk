@@ -1,0 +1,2 @@
+/* fcitx は変換中の文節の色を GTK の selection 要素から取得する */
+selection, *:selected { background-color: #1a5fb4; color: #ffffff; }
