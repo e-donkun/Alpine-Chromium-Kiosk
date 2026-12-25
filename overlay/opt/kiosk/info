@@ -1,0 +1,13 @@
+#!/bin/busybox ash
+# 設定アプリの「現在の状態」に出す文字列
+. /opt/kiosk/lib.sh
+for d in /sys/class/net/*; do
+	i=${d##*/}; [ "$i" = lo ] || [ ! -e "$d/device" ] && continue
+	k="有線 LAN"; [ -d "$d/phy80211" ] || [ -d "$d/wireless" ] && k="Wi-Fi"
+	a=$(ifconfig "$i" | sed -n 's/.*inet addr:\([0-9.]*\).*/\1/p')
+	echo "$k: ${a:-未接続}  (MAC $(cat "$d/address"))"
+done
+echo "メモリ: $(awk '/MemTotal/{printf "%d MB", $2/1024}' /proc/meminfo)"
+echo "ブラウザ: $(cat /opt/kiosk/browser.version) / $(cat /opt/kiosk/os.version)"
+echo "この版: $(cat /opt/kiosk/id)$([ -e /run/ram-short ] && echo ' (メモリーが足りないため COPY_TO_RAM は無効)')"
+[ "$(conf AUTO_UPDATE yes)" = yes ] && echo "自動更新: $(cat /run/update-status 2>/dev/null || echo 有効)" || echo "自動更新: 無効"

@@ -1,0 +1,51 @@
+#!/bin/bash
+# 内蔵ディスクへのインストール (設定アプリから呼ばれる)
+#   install list         : 入れられるディスクを「名前<TAB>説明」で出力
+#   install do <名前>    : そのディスクを全部消して、キオスクだけのディスクにする。進み具合を 1 行ずつ出力
+. /opt/kiosk/lib.sh
+parent() { local p; p=$(readlink -f "/sys/class/block/$1"); [ -e "$p/partition" ] && p=${p%/*}; echo "${p##*/}"; }
+boot=$(parent "$(cat /run/bootdev)")
+disks() {
+	local d n mb kind
+	for d in /sys/block/*; do
+		n=${d##*/}
+		case $n in sd*|nvme*|mmcblk*|vd*) ;; *) continue ;; esac
+		case $n in *boot[0-9]|*rpmb) continue ;; esac
+		[ "$n" != "$boot" ] && [ "$(cat $d/removable)" = 0 ] && [ "$(cat $d/ro)" = 0 ] || continue
+		kind="SSD"; [ "$(cat $d/queue/rotational)" = 1 ] && kind="ハードディスク"
+		case $(readlink -f $d) in */usb[0-9]*) kind="USB 接続" ;; esac
+		mb=$(( $(cat $d/size)/2048 )); [ $mb -ge 1900 ] || continue
+		printf '%s\t%s %s GB %s\n' "$n" "$kind" $((mb/954)) "$(cat $d/device/model 2>/dev/null | sed 's/ *$//')"
+	done
+}
+case ${1:-} in
+list) disks ;;
+do)
+	n=$2; disks | cut -f1 | grep -qx -- "$n" || { echo "このディスクには入れられません"; exit 1; }
+	fail() { echo "失敗しました: $1"; umount /run/target 2>/dev/null; usb_umount 2>/dev/null; exit 1; }
+	grep -q "^/dev/$n" /proc/mounts && fail "ディスクが使用中です"
+	usb_mount ro || fail "起動に使った USB メモリを挿してください"
+	v=$(cat /run/bootver); src=/mnt/kiosk; dev=/dev/$n; part=${dev}1; case $n in nvme*|mmcblk*) part=${dev}p1 ;; esac
+	echo "ディスクを準備しています"
+	mb=$(( $(cat /sys/block/$n/size)/2048 )); [ $mb -gt 16400 ] && size=16GiB || size=$((mb-4))MiB
+	dd if=/dev/zero of=$dev bs=1M count=4 conv=fsync 2>/dev/null || fail "ディスクに書き込めません"
+	printf 'label: gpt\nstart=1MiB, size=%s, type=C12A7328-F81F-11D2-BA4B-00A0C93EC93B, name=KIOSK\n' $size | sfdisk -q --wipe always --wipe-partitions always $dev >> /var/log/kiosk.log 2>&1 || fail "区画を作れません"
+	i=0; while [ ! -b $part ] && [ $i -lt 50 ]; do i=$((i+1)); usleep 200000; done
+	mkfs.fat -F 32 -n KIOSK $part >> /var/log/kiosk.log 2>&1 || fail "フォーマットできません"
+	mkdir -p /run/target; mount -t vfat -o umask=077,iocharset=utf8 $part /run/target || fail "新しい区画を開けません"
+	echo "ファイルをコピーしています"
+	mkdir -p /run/target/kiosk /run/target/loader/entries
+	cp -r $src/EFI $src/certs $src/kiosk.conf /run/target/ && cp $src/loader/loader.conf /run/target/loader/ && cp -r "$src/kiosk/$v" /run/target/kiosk/ || fail "コピーの途中でエラーになりました"
+	[ ! -f $src/splash.png ] || cp $src/splash.png /run/target/
+	[ ! -f $src/pin.dat ] || cp $src/pin.dat /run/target/
+	/run/sfs/system/opt/kiosk/assets/write-entries /run/target "$v" || fail "起動の設定を書けません"
+	sync; umount /run/target && mount -t vfat -o ro,umask=077 $part /run/target || fail "書き込みを終えられません"
+	echo "書き込んだ内容を確かめています"
+	(cd "/run/target/kiosk/$v" && sha256sum -c -s sha256) || fail "書き込んだ内容が一致しません。ディスクの故障かもしれません"
+	umount /run/target; usb_umount
+	# 起動の順番にも登録する (できない機種でも、標準の場所に置いてあるので起動できる)
+	mount -t efivarfs none /sys/firmware/efi/efivars 2>/dev/null
+	efibootmgr -q -c -d $dev -p 1 -L "Browser Kiosk" -l '\EFI\BOOT\BOOTX64.EFI' >> /var/log/kiosk.log 2>&1
+	umount /sys/firmware/efi/efivars 2>/dev/null
+	echo "完了しました"; log "$n にインストールしました" ;;
+esac

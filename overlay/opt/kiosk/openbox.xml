@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<openbox_config xmlns="http://openbox.org/3.4/rc">
+  <focus><focusNew>yes</focusNew><focusLast>yes</focusLast></focus>
+  <placement><policy>Smart</policy><center>yes</center></placement>
+  <desktops><number>1</number><popupTime>0</popupTime></desktops>
+  <!-- 逃げ道になるキー操作やデスクトップメニューは一切割り当てない -->
+  <keyboard>
+    <!-- 唯一の例外: 設定アプリ (PIN が必要)。session がこのファイルを見て画面を切り替える -->
+    <keybind key="C-A-s"><action name="Execute"><command>touch /run/kiosk-req/settings</command></action></keybind>
+  </keyboard>
+  <mouse>
+    <context name="Client">
+      <mousebind button="Left" action="Press"><action name="Focus"/><action name="Raise"/></mousebind>
+    </context>
+  </mouse>
+  <applications>
+    <application class="*"><decor>no</decor></application>
+    <application class="*" type="normal"><decor>no</decor><maximized>yes</maximized></application>
+  </applications>
+</openbox_config>

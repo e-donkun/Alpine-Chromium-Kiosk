@@ -1,0 +1,11 @@
+#!/bin/busybox ash
+# 設定アプリから呼ばれ、見つかった SSID を電波の強い順に 1 行ずつ出力する
+. /opt/kiosk/lib.sh
+load_wifi || exit $?
+w=$(find_wlan)
+ifconfig "$w" up
+for try in 1 2 3; do
+	out=$(iw dev "$w" scan 2>/dev/null) && break
+	sleep 2
+done
+printf '%s\n' "$out" | /opt/kiosk/parse-scan

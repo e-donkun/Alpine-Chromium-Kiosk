@@ -1,0 +1,3 @@
+::sysinit:/opt/kiosk/boot
+tty1::respawn:/opt/kiosk/session
+::shutdown:/bin/sync

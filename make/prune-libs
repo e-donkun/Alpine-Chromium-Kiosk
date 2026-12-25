@@ -1,0 +1,31 @@
+#!/bin/bash
+# 使い方: prune-libs <ルート> [<上に重ねるルート>] : 残したプログラムとプラグインから依存関係をたどり、どこからも使われない共有ライブラリを消す
+set -euo pipefail
+r=$1 x=${2:-}; t=$(mktemp -d); trap 'rm -rf "$t"' EXIT
+# プログラムが実行中に名前で開くライブラリ (依存関係には現れない)
+DL='libgtk-3 libEGL libGLESv2 libGL libGLX_mesa libEGL_mesa libva libva-drm libva-x11 libpci libsoftokn3 libfreebl3 libfreeblpriv3 libnssckbi libnssdbm3 libudev libcups libX11-xcb libXcursor libnotify libcloudproviders'
+declare -A need seen path
+cd "$r"
+scan() { scanelf -qBF '%n#F' "$1" 2>/dev/null | sed 's/ .*//' | tr ',' ' '; }
+q=()
+while IFS= read -r f; do q+=("$f"); done < <(find . -type f \( -perm /111 -o -name '*.so*' \) ! -path './usr/lib/lib*' ! -path './lib/modules/*' ! -path './lib/firmware/*')
+while IFS= read -r f; do q+=("$f"); done < <(find ./usr/lib -mindepth 2 -type f -name 'lib*.so*')
+[[ -z $x ]] || while IFS= read -r f; do q+=("$f"); done < <(find "$x/usr/lib" -type f -name '*.so' -o -type f -path '*/mozc/*')
+for l in $DL; do for f in usr/lib/$l.so*; do [[ -e $f ]] && q+=("./$f"); done; done
+keep() { local f=$1; while :; do echo "${f#./}" >> "$t/keep"; [[ -L $f ]] || break; f=$(dirname "$f")/$(basename "$(readlink "$f")"); done; }
+: > "$t/keep"; i=0
+while [[ $i -lt ${#q[@]} ]]; do
+  f=${q[$i]}; i=$((i+1)); keep "$f"
+  for n in $(scan "$f"); do
+    [[ -n ${seen[$n]:-} ]] && continue; seen[$n]=1
+    for d in usr/lib lib usr/lib/pulseaudio; do [[ -e $d/$n || -L $d/$n ]] && { q+=("./$d/$n"); break; }; done
+  done
+done
+sort -u "$t/keep" > "$t/k"
+find usr/lib -maxdepth 1 \( -type f -o -type l \) -name '*.so*' | sort > "$t/a"
+comm -23 "$t/a" "$t/k" > "$t/del"
+echo "使われないライブラリ: $(wc -l < "$t/del") 個 $(xargs du -ck < "$t/del" | tail -1 | awk '{print int($1/1024)}') MB" >&2
+xargs rm -f < "$t/del"
+# 足りないライブラリがないことを確認する
+bad=0; for n in "${!seen[@]}"; do [[ -e usr/lib/$n || -e lib/$n || -e usr/lib/pulseaudio/$n || -n $(find usr/lib -name "$n" -print | head -1) ]] || { echo "不足: $n" >&2; bad=1; }; done
+exit $bad

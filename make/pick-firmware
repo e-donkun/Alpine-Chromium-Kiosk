@@ -1,0 +1,31 @@
+#!/bin/bash
+# 使い方: pick-firmware.sh <出力先> <カーネルモジュール(.ko)のディレクトリ> <ファームウェア(.zst)のディレクトリ>
+# ドライバーが要求するファイルだけを集める
+set -euo pipefail
+out=$1 mods=$2 src=$3; t=$(mktemp -d); trap 'rm -rf "$t"' EXIT
+# PC では使わない物 (無線ルーター専用チップ、サーバー用アクセラレータ) と、大きすぎる NVIDIA GSP
+SKIP='^(amdgpu/(aldebaran|arcturus|gc_9_4_|gc_9_5_|psp_13_0_(6|12|14)_|sdma_4_4_|smu_13_0_(6|14)|vcn_(4_0_3|5_0_1)|.*_cap\.bin|.*ip_discovery)|mediatek/mt79(15|16|81|86|88|90|92|96)|mediatek/mt7996/|nvidia/.*/gsp/gsp|intel/vsc|qcom/|intel/ice|intel/avs|ath1[12]k/(QCN|IPQ|WCN6750)|mrvl/prestera|brcm/.*(raspberrypi|,|\.ap\.bin))'
+find "$mods" -name '*.ko' > "$t/mods"
+xargs modinfo -F firmware < "$t/mods" | sort -u > "$t/all"
+{ grep -v '^iwlwifi-.*ucode$' "$t/all"
+  # モジュールの一覧に全部は載っていない機器 (PC 用の型番だけ)
+  printf 'ath10k/%s/*/*\n' QCA6174 QCA9377 QCA9887 QCA988X
+  printf 'ath11k/%s/*/*\n' QCA6390 WCN6855 QCA2066
+  echo 'ath12k/WCN7850/*/*'; echo 'iwlwifi-*.pnvm'
+} | grep -vE "$SKIP" | sort -u > "$t/want"
+shopt -s nullglob
+get() {
+  local f hit=1
+  for f in "$src"/$1.zst; do
+    f=${f#"$src"/}; f=${f%.zst}; [[ -f $src/$f.zst && ! $f =~ $SKIP ]] || continue; hit=0
+    [[ -e $out/$f ]] || { mkdir -p "$out/$(dirname "$f")"; zstd -dqf "$src/$f.zst" -o "$out/$f"; }
+  done; return $hit
+}
+mkdir -p "$out"; : > "$out.missing"
+while read -r p; do get "$p" || echo "$p" >> "$out.missing"; done < "$t/want"
+# Intel Wi-Fi: 同じ機種用に何世代も入っているので、このカーネルが受け付ける最も新しい 1 つだけにする
+cmax=$(sed -nE 's/^iwlwifi-.*-c([0-9]+)\.ucode$/\1/p' "$t/all" | sort -n | tail -1)
+( cd "$src"; ls | sed -nE 's/^(iwlwifi-.*)-(c?)([0-9]+)\.ucode\.zst$/\1 \2 \3/p' ) | awk -F' ' -v c="$cmax" '
+  { if (NF==3) { if ($3>c) next; v=$3+1000; n="c"$3 } else { v=$2; n=$2 } if (v>best[$1]) { best[$1]=v; name[$1]=n } }
+  END { for (k in name) print k"-"name[k]".ucode" }' | sort | while read -r f; do get "$f"; done
+echo "ファームウェア: $(find "$out" -type f | wc -l) 個 $(du -sm "$out" | cut -f1) MB" >&2

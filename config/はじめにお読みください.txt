@@ -1,0 +1,48 @@
+ブラウザキオスク (Alpine Linux 版)
+
+■ 使い始めるまで
+ 1. USB メモリ (8GB 以上を推奨) または SSD の区画を FAT32 でフォーマットします。
+ 2. この zip の中身を、フォルダーごと全部、その区画のいちばん上にコピーします。
+    (EFI、kiosk、loader、certs、kiosk.conf が並んだ状態にします)
+ 3. PC の設定 (BIOS/UEFI) でセキュアブートを無効にし、その USB メモリか SSD から起動します。
+ 4. 最初の起動で 4 桁の PIN を決め、最初に開くページなどを設定します。
+
+■ 設定を変えるとき
+ Ctrl + Alt + S を押し、PIN を入力します。
+ kiosk.conf をメモ帳で書き換えて、PC を再起動しても反映されます。
+ PIN を忘れたら、いちばん上にある pin.dat を消して起動すると決め直せます。
+
+■ 起動中の画面を変えるとき
+ kiosk.conf と同じ場所に splash.png という名前で画像を置くと、画面の中央に出ます (PNG 形式)。
+ 画面より大きい画像は、画面に収まる大きさに縮めます。
+ 背景の色は kiosk.conf の SPLASH_COLOR で変えられます。
+
+■ 同じ設定の PC を何台も用意するとき
+ 1 台目で設定を終えた USB メモリや SSD の kiosk.conf と pin.dat (あれば splash.png も) を、ほかの分にもコピーします。
+ コピーした PC では、最初の起動から設定済みで動きます。
+ PC ごとに変えるのは、固定 IP (IP=) と HOSTNAME だけです。
+
+■ USB メモリから内蔵 SSD に入れるとき
+ USB メモリで起動し、Ctrl + Alt + S →「端末」→「内蔵ディスクにインストール」を選びます。
+ フォーマットからコピーまで自動で行います。SSD の中身はすべて消えます。
+
+■ Windows PC につないだ SSD を準備するとき
+ Windows の標準機能では 32GB を超える FAT32 を作れないため、先頭に 16GB の区画を作ります。
+ 管理者のコマンド プロンプトで diskpart を実行し、次の順に入力します。
+   list disk
+   select disk 番号        ← 必ず用意した SSD の番号を選ぶ。中身は全部消えます
+   clean
+   convert gpt
+   create partition primary size=16384
+   format fs=fat32 quick label=KIOSK
+   assign
+   set id=c12a7328-f81f-11d2-ba4b-00a0c93ec93b   ← ファイルのコピーがすべて終わってから入力
+   exit
+ 最後の set id を入れると、この区画は Windows から見えなくなり、PC が起動用の区画として認識します。
+
+■ 自動更新
+ Chromium と Alpine Linux の更新を、毎日 1 回確認して取り込みます (AUTO_UPDATE=no で止められます)。
+ 新しい版で 3 回続けて起動できなければ、自動で前の版に戻ります。
+ ドライブには 4GB ほどの空きが必要です (メモリーが 6GB 以上の PC では 1GB で足ります)。
+ COPY_TO_RAM=yes にした場合は自動更新できません。
+ Mozc と日本語フォント、設定アプリは自動更新の対象外です。

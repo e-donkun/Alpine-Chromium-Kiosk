@@ -1,0 +1,99 @@
+#!/bin/busybox ash
+# init から respawn される。X を起動し、一般ユーザー kiosk でブラウザを動かす。
+# ブラウザが終わると閲覧データを消して最初からやり直す。
+. /opt/kiosk/lib.sh
+if grep -qw maintenance /proc/cmdline; then
+	kiosk-settings --check-pin || exit 1
+	cd /root; HOME=/root exec /bin/busybox ash -l
+fi
+# 更新したばかりの版で画面が何度も落ちるなら、再起動して前の版に戻す (3 回で起動プログラムが戻す)
+echo x >> /run/session-count
+if [ ! -e /run/good ] && ls /run/media/loader/entries/kiosk-$(cat /run/bootver)+*.conf >/dev/null 2>&1 && [ $(wc -l < /run/session-count) -gt 6 ]; then
+	log "新しい版が安定して動かないため再起動します"; reboot; sleep 60
+fi
+n=0; while [ ! -e /run/gpu-ready ] && [ $n -lt 200 ]; do n=$((n+1)); usleep 50000; done
+
+export DISPLAY=:0
+rm -rf /tmp/.X0-lock /tmp/.X11-unix/X0
+mkdir -p /etc/kiosk/run
+rm -f /etc/kiosk/run/xauth
+cookie=$(dd if=/dev/urandom bs=16 count=1 2>/dev/null | od -An -tx1 | tr -d ' \n')
+XAUTHORITY=/etc/kiosk/run/xauth xauth -q add :0 . "$cookie" 2>/dev/null
+Xorg :0 vt7 -noreset -background none -nolisten tcp -auth /etc/kiosk/run/xauth > /var/log/Xorg.out 2>&1 &
+xpid=$!
+n=0
+while [ ! -S /tmp/.X11-unix/X0 ]; do
+	if ! kill -0 $xpid 2>/dev/null || [ $n -ge 1200 ]; then
+		log "X を起動できません (/var/log/Xorg.0.log)"
+		printf '\033[?25h'; echo "Cannot start graphics. See /var/log/Xorg.0.log (boot 'maintenance')"
+		kill $xpid 2>/dev/null; sleep 10; exit 1
+	fi
+	n=$((n+1)); usleep 50000
+done
+
+export XAUTHORITY=/etc/kiosk/run/xauth
+splash-x "$(cat /run/splash.color)" /run/splash.png 2>/dev/null &
+
+# --- 設定アプリ ---
+# 開くのは (1) PIN 未設定の初回起動 (2) 起動メニューで Settings を選んだとき (3) Ctrl+Alt+S
+# ブラウザを終了し X を起動し直した後なので、ほかのプログラムが PIN 入力を盗み見ることはできない
+need=
+[ ! -f /etc/kiosk/pin ] && [ ! -f /etc/kiosk/nousb ] && need=1
+[ -f /etc/kiosk/run/settings ] && need=1
+grep -qw settings /proc/cmdline && [ ! -f /etc/kiosk/run/booted ] && need=1
+touch /etc/kiosk/run/booted; rm -f /etc/kiosk/run/settings
+if [ -n "$need" ]; then
+	log "設定アプリを開きます"
+	openbox --config-file /opt/kiosk/openbox.xml > /dev/null 2>&1 & ob=$!
+	HOME=/root LANG=ja_JP.UTF-8 LC_ALL=ja_JP.UTF-8 NO_AT_BRIDGE=1 GSETTINGS_BACKEND=memory \
+		GTK_IM_MODULE=gtk-im-context-simple GTK_USE_PORTAL=0 kiosk-settings >> /var/log/kiosk.log 2>&1
+	rc=$?
+	kill $ob
+	case $rc in
+		10) /opt/kiosk/apply ;;
+		11|13) log "PC を再起動します"; reboot; sleep 60 ;;
+		12) poweroff; sleep 60 ;;
+	esac
+	# キーボード配列などを反映するため X から起動し直す
+	kill $xpid; wait $xpid 2>/dev/null
+	exit 0
+fi
+
+# 毎回まっさらなホームを作る
+rm -rf /home/kiosk
+cp -r /opt/kiosk/skel /home/kiosk
+sed -i "s/@KB@/$(conf KEYBOARD jp | tr -cd a-z)/" /home/kiosk/.config/fcitx5/profile
+cp /etc/kiosk/run/xauth /home/kiosk/.Xauthority
+mkdir -p /run/user/1100 /run/kiosk-req; chmod 700 /run/user/1100; rm -rf /run/kiosk-req/*
+chown -R kiosk:kiosk /home/kiosk /run/user/1100 /run/kiosk-req
+
+off=$(confnum SCREEN_OFF_MIN 0)
+xset s off s noblank
+if [ "$off" -gt 0 ]; then xset dpms $((off*60)) $((off*60)) $((off*60)); else xset -dpms; fi
+
+# 有線/無線がつながるまで最大 20 秒待つ
+n=0; while ! has_net && [ $n -lt 200 ]; do n=$((n+1)); usleep 100000; done
+net=1; has_net || net=0
+
+log "セッション開始"
+KIOSK_URL=$(conf URL about:blank) KIOSK_MODE=$(conf MODE browser) \
+	su kiosk -s /bin/sh -c 'exec dbus-run-session -- /opt/kiosk/user-session' > /var/log/kiosk-session.log 2>&1 &
+spid=$!
+
+# 監視: 設定画面の要求、無操作による再起動 (操作がない間は一定時間ごとに繰り返す)、および後からネットワークがつながった場合の再読み込み
+idle=$(($(confnum IDLE_RESET_MIN 0)*60000))
+start=$(cut -d. -f1 /proc/uptime)
+while kill -0 $spid 2>/dev/null && kill -0 $xpid 2>/dev/null; do
+	sleep 1
+	[ ! -e /run/good ] && [ $(($(cut -d. -f1 /proc/uptime)-start)) -ge 60 ] && { touch /run/good; /opt/kiosk/mark-good & }
+	if [ -e /run/kiosk-req/settings ]; then touch /etc/kiosk/run/settings; break; fi
+	if [ $net = 0 ] && has_net; then log "接続を検出したため開き直します"; break; fi
+	[ $idle -gt 0 ] || continue
+	i=$(xprintidle 2>/dev/null)
+	case $i in ''|*[!0-9]*) continue ;; esac
+	if [ "$i" -ge $idle ]; then log "無操作のためブラウザを再起動"; break; fi
+done
+log "セッション終了"
+killuser TERM; sleep 1; killuser KILL
+kill $xpid 2>/dev/null; wait $xpid 2>/dev/null
+rm -rf /home/kiosk; rm -rf /tmp/.mozc* /run/user/1100

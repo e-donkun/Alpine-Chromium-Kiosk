@@ -1,0 +1,40 @@
+#!/bin/busybox ash
+# kiosk.conf の内容から X とブラウザの設定を生成する (起動時と、設定アプリで保存したとき)
+. /opt/kiosk/lib.sh
+
+# --- キーボード / X ---
+kb=$(conf KEYBOARD jp | tr -cd 'a-z')
+case $kb in jp) model=jp106 ;; *) model=pc105 ;; esac
+mkdir -p /etc/X11/xorg.conf.d
+cat > /etc/X11/xorg.conf.d/99-kiosk.conf <<X
+Section "ServerFlags"
+	Option "DontVTSwitch" "true"
+	Option "DontZap" "true"
+	Option "BlankTime" "0"
+	Option "StandbyTime" "0"
+	Option "SuspendTime" "0"
+	Option "OffTime" "0"
+EndSection
+Section "InputClass"
+	Identifier "kiosk keyboard"
+	MatchIsKeyboard "on"
+	Option "XkbModel" "$model"
+	Option "XkbLayout" "$kb"
+EndSection
+X
+
+url=$(conf URL about:blank)
+# 許可サイトをホスト名だけにそろえる
+sites=
+for s in $(conf ALLOW_SITES | tr ',' ' '); do
+	s=$(printf '%s' "$s" | sed 's,^[a-z]*://,,; s,/.*,,; s,^\*\.,,' | tr -cd 'A-Za-z0-9.-')
+	[ -n "$s" ] && sites="$sites $s"
+done
+# 最初のページのサイトは、書き忘れてもブロックしない
+if [ -n "$sites" ]; then
+	h=$(printf '%s' "$url" | sed -n 's,^https*://\([^/?#]*\).*,\1,p' | sed 's,.*@,,; s,:.*,,' | tr -cd 'A-Za-z0-9.-')
+	[ -n "$h" ] && sites="$sites $h"
+fi
+px=$(conf PROXY)
+
+. /opt/kiosk/apply-chromium

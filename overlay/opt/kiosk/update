@@ -1,0 +1,101 @@
+#!/bin/bash
+# 自動更新。Alpine の公式パッケージ (署名を検証) から新しい版を作り、今の版の隣に置く。
+#   update loop : 起動中ずっと待ち、時期が来たら更新する   update now : すぐ確認して更新する
+. /opt/kiosk/lib.sh
+U=/run/media/kiosk; ST=$U/state   # 状態はドライブに残す: last=最後に更新した時刻 bad=起動に失敗した組み合わせ
+now() { date +%s; }
+state() { sed -n "s/^$1=//p" $ST 2>/dev/null | tail -1; }
+setstate() { { grep -v "^$1=" $ST 2>/dev/null; echo "$1=$2"; } > $ST.new; mv $ST.new $ST; }
+status() { echo "$*" > /run/update-status; log "更新: $*"; }
+sum() { sha256sum "$1" | cut -c1-16; }
+ver() { sed -n "s/^$1 //p" "$2"; }
+
+run_update() (
+	set -o pipefail
+	[ ! -e /run/in-ram ] && [ -d "$U/$(cat /run/bootver)" ] || { status "COPY_TO_RAM=yes のときは自動更新できません"; exit 1; }
+	exec 9> /run/update.lock; flock -n 9 || exit 1
+	cur=$(cat /run/bootver) W= loop=
+	px=$(conf PROXY); case $px in ''|auto|http*.pac) ;; http://*) export http_proxy=$px https_proxy=$px ;; *://*) ;; *) export http_proxy=http://$px https_proxy=http://$px ;; esac
+	umask 022; media_rw || { status "起動ドライブに書き込めません"; exit 1; }
+	cleanup() { cd /; [ -n "$W" ] && umount /run/work 2>/dev/null; rm -rf $U/tmp-* $U/work.img; sync; media_ro; }
+	trap cleanup EXIT
+	# 起動に失敗して前の版に戻ってきた場合は、その組み合わせを覚えて繰り返さない
+	for e in /run/media/loader/entries/kiosk-*+0-*.conf; do
+		[ -f "$e" ] || continue
+		b=${e##*/kiosk-}; b=${b%%+*}; [ "$b" = "$cur" ] && continue
+		[ -f "$U/$b/packages" ] && setstate bad "$(sum "$U/$b/packages")"; status "版 $b は起動できなかったため、使いません"
+	done
+	# 今の版以外の古いファイルを片付ける
+	# (版の名前は "20261225" と "20261225-2059" のように途中まで同じことがあるので、名前の全体で照合する)
+	E=/run/media/loader/entries
+	for d in $U/*/; do
+		d=${d%/}; d=${d##*/}
+		[ "$d" != "$cur" ] || continue
+		rm -f $E/kiosk-"$d".conf $E/kiosk-"$d"+*.conf $E/z-settings-"$d".conf $E/z-safe-"$d".conf $E/z-maintenance-"$d".conf
+		rm -rf "${U:?}/${d:?}"
+	done
+	# 今の版の起動メニューは必ず残っていること
+	[ -f "$E/kiosk-$cur.conf" ] || ls $E/kiosk-"$cur"+*.conf >/dev/null 2>&1 || /run/sfs/system/opt/kiosk/assets/write-entries /run/media "$cur"
+	rm -f $U/work.img; sync
+
+	export ASSETS=/run/sfs/system/opt/kiosk/assets APK=/sbin/apk OLD=/ OLDDIR=$U/$cur JOBS=$(( ($(nproc)+1)/2 )) ZLEVEL=15
+	mkdir -p /run/work
+	mem=$(awk '/MemAvailable/{print int($2/1024)}' /proc/meminfo); free=$(df -Pm /run/media | awk 'NR==2{print $4}')
+	new=$(du -sm "$U/$cur" | cut -f1); new=$((new+150))
+	if [ "$mem" -ge 3800 ]; then mount -t tmpfs -o size=2600m,mode=755 work /run/work
+	elif [ "$free" -ge $((new+2700)) ]; then
+		modprobe ext4; truncate -s 2600M $U/work.img && mke2fs -q -t ext4 -O ^has_journal $U/work.img && mount -o loop $U/work.img /run/work || { status "作業場所を作れません"; exit 1; }
+	else status "空き容量が足りません (起動ドライブに $((new+2700)) MB 以上の空きが必要。今は $free MB)"; exit 1; fi
+	W=/run/work; export W
+	[ "$free" -ge $new ] || { status "空き容量が足りません (起動ドライブに $new MB 以上の空きが必要。今は $free MB)"; exit 1; }
+
+	branch=$(cat /opt/kiosk/rel)
+	status "新しいパッケージを確認しています"
+	# 会社や学校の通信検査用の証明書 (certs フォルダー) も信頼する
+	cat /etc/ssl/certs/ca-certificates.crt > $W/ca.pem
+	for c in /etc/kiosk/certs/*; do [ -f "$c" ] && { openssl x509 -in "$c" 2>/dev/null || openssl x509 -inform DER -in "$c" 2>/dev/null; } >> $W/ca.pem; done
+	export SSL_CERT_FILE=$W/ca.pem
+	# まず最新の Alpine で試し、だめなら今と同じ系統で更新する
+	for r in latest-stable "$branch"; do
+		REL=$r OUT=$W/none ID=x "$ASSETS/make-system" check >> /var/log/update.log 2>&1 || { status "パッケージの一覧を取得できません ($r)"; continue; }
+		r=v$(ver alpine-release $W/packages | cut -d. -f1,2)
+		s=$(sum $W/packages)
+		if cmp -s $W/packages /opt/kiosk/packages; then setstate checked "$(now)"; status "最新です"; exit 0; fi
+		[ "$s" != "$(state bad)" ] || { status "前に起動できなかった組み合わせのため見送ります"; continue; }
+		# ブラウザの更新はすぐに、それ以外だけの更新は週に 1 回まとめて行う
+		if [ "$(ver chromium $W/packages)" = "$(ver chromium /opt/kiosk/packages)" ] && [ "${1:-}" != force ]; then
+			l=$(state last); [ $(( $(now) - ${l:-0} )) -ge 604800 ] || { setstate checked "$(now)"; status "ブラウザは最新です"; exit 0; }
+		fi
+		id=$(date +%Y%m%d-%H%M); t=$U/tmp-$id
+		status "新しい版を準備しています (Chromium $(ver chromium $W/packages))"
+		if REL=$r OUT=$t ID=$id nice -n 19 "$ASSETS/make-system" >> /var/log/update.log 2>&1; then
+			cp $W/packages $t/packages; sync; echo 3 > /proc/sys/vm/drop_caches
+			(cd $t && sha256sum -c -s sha256) || { status "書き込んだファイルが壊れています。ドライブの故障かもしれません"; exit 1; }
+			mv $t "$U/$id" && sync && "$ASSETS/write-entries" /run/media "$id" +3 && sync || { rm -f /run/media/loader/entries/*"$id"*; status "切り替えに失敗しました"; exit 1; }
+			setstate last "$(now)"; setstate checked "$(now)"
+			status "新しい版 $id の準備ができました。次の起動から使います"; touch /run/update-ready; exit 0
+		fi
+		tail -5 /var/log/update.log >> /var/log/kiosk.log; status "新しい版を作れませんでした ($r)"; rm -rf $U/tmp-*
+	done
+	exit 1
+)
+
+case ${1:-} in
+now) run_update force ;;
+loop)
+	[ "$(conf AUTO_UPDATE yes)" = yes ] || exit 0
+	sleep 600; try=0
+	while :; do
+		at=$(conf UPDATE_TIME 03:00); h=$(date +%H:%M); last=$(state checked); age=$(( $(now) - ${last:-0} ))
+		night=; [ "${h%:*}" = "${at%:*}" ] && night=1
+		# 夜の決まった時刻に確認する。その時刻に電源が入っていない PC では、前回から 1 日以上たっていれば使用中に静かに行う
+		if [ ! -e /run/update-ready ] && [ $(( $(now) - try )) -ge 14400 ] && has_net && { { [ -n "$night" ] && [ $age -gt 7200 ]; } || [ $age -gt 93600 ]; }; then
+			try=$(now); run_update
+		fi
+		# 夜の間だけ、操作されていなければ再起動して新しい版に切り替える
+		if [ -e /run/update-ready ] && [ -n "$night" ]; then
+			i=$(DISPLAY=:0 XAUTHORITY=/etc/kiosk/run/xauth xprintidle 2>/dev/null); [ "${i:-0}" -ge 600000 ] && { log "更新を反映するため再起動します"; reboot; }
+		fi
+		sleep 60
+	done ;;
+esac
