@@ -1,6 +1,6 @@
 # Alpine Chromium Kiosk
 
-PC を Web ブラウザ専用の端末 (キオスク) にする、小さな Linux です。Alpine Linux と Chromium で作っています。
+PC を Web ブラウザ専用の端末 (キオスク) にする、小さな Linux です。Alpine Linux と Chromium で作り、カーネルは Debian の署名済みの物を使います。
 FAT32 でフォーマットした USB メモリや SSD に、ファイルをコピーするだけで起動します。
 
 ![Chromium の画面](docs/images/chromium.png)
@@ -12,14 +12,15 @@ FAT32 でフォーマットした USB メモリや SSD に、ファイルをコ�
 - 操作がないまま一定時間たつたびに、閲覧データを消してブラウザを開き直す
 - 有線 LAN、Wi-Fi、固定 IP、プロキシを設定する
 - 設定画面を 4 桁の PIN で保護する (初回起動時に決める)
-- Chromium と Alpine Linux を自動で更新し、起動に失敗したら前の版に戻す
+- セキュアブートが有効な PC で、そのまま起動する
+- Chromium と Alpine Linux、カーネルを自動で更新し、起動に失敗したら前の版に戻す
 - USB メモリから起動して、内蔵 SSD にインストールする
 
 ## 必要な物
 
 | | |
 |---|---|
-| PC | 64 ビットの UEFI で起動する x86 PC。セキュアブートは無効にする |
+| PC | 64 ビットの UEFI で起動する x86 PC。セキュアブートは有効のままでよい |
 | メモリー | 4GB 以上を推奨 |
 | ドライブ | FAT32 の USB メモリ (8GB 以上を推奨) または SSD |
 
@@ -27,7 +28,7 @@ FAT32 でフォーマットした USB メモリや SSD に、ファイルをコ�
 
 1. ドライブを FAT32 でフォーマットします。
 2. [Releases](../../releases) にある `alpine-kiosk.zip` の中身を、フォルダーごと全部、ドライブのいちばん上にコピーします。
-3. セキュアブートを無効にして、そのドライブから起動します。
+3. そのドライブから起動します。セキュアブートが有効で起動しないときは、下の「セキュアブート」を見てください。
 4. PIN と、最初に開くページを決めます。
 
 あとから設定を変えるときは Ctrl + Alt + S を押します。
@@ -35,7 +36,7 @@ FAT32 でフォーマットした USB メモリや SSD に、ファイルをコ�
 
 ## 確認の状況
 
-仮想マシン (QEMU、UEFI) で、起動、設定の保存、日本語入力、固定 IP、サイト制限、SSD へのインストール、自動更新、
+仮想マシン (QEMU、UEFI) で、セキュアブート有効時の起動、設定の保存、日本語入力、固定 IP、サイト制限、SSD へのインストール、自動更新、
 前の版への復帰を確認しています。**実機、Wi-Fi、音、決まった時刻の自動再起動は、まだ確認していません。**
 
 - 新しいノート PC では、音が出ない機種があるかもしれません (SoundWire 接続の音声機器)。
@@ -43,13 +44,13 @@ FAT32 でフォーマットした USB メモリや SSD に、ファイルをコ�
 
 ## 作り方
 
-x86_64 の Linux で、root で実行します。curl、squashfs-tools、zstd、kmod、cpio、zip、pax-utils が必要です。
+x86_64 の Linux で、root で実行します。curl、gpgv、xz、squashfs-tools、zstd、kmod、cpio、zip、pax-utils が必要です。
 
 ```bash
 ./build.sh
 ```
 
-`dist/alpine-kiosk.zip` (約 540MB) ができます。`ZLEVEL=9 ./build.sh` とすると、圧縮を弱めて短い時間で試せます。
+`dist/alpine-kiosk.zip` (約 550MB) ができます。`ZLEVEL=9 ./build.sh` とすると、圧縮を弱めて短い時間で試せます。
 `ID=20270101` のように指定すると、版の名前を決められます (指定しなければ作った日付)。
 
 ## 仕組み
@@ -58,9 +59,10 @@ x86_64 の Linux で、root で実行します。curl、squashfs-tools、zstd、
 
 | ファイル | 内容 |
 |---|---|
-| `EFI/BOOT/BOOTX64.EFI` | 起動プログラム (systemd-boot) |
+| `EFI/BOOT/BOOTX64.EFI` | 起動プログラム (shim)。Microsoft の署名付き |
+| `EFI/BOOT/grubx64.efi` | 起動メニュー (systemd-boot)。Debian の署名付き。shim が探す名前で置いている |
 | `loader/entries/` | 起動メニュー。`kiosk-<版>+3.conf` の `+3` は試し起動の残り回数 |
-| `kiosk/<版>/vmlinuz`、`initrd` | カーネルと、起動の最初に動く小さなシステム |
+| `kiosk/<版>/vmlinuz`、`initrd` | Debian の署名済みカーネルと、起動の最初に動く小さなシステム |
 | `kiosk/<版>/system.sfs` | Alpine Linux、画面、設定アプリ |
 | `kiosk/<版>/browser.sfs` | Chromium |
 | `kiosk/<版>/base.sfs` | ドライバー、ファームウェア、日本語フォント、Mozc |
@@ -69,13 +71,24 @@ x86_64 の Linux で、root で実行します。curl、squashfs-tools、zstd、
 
 ドライブの名前や区切り方には依存しません。動作中の変更はメモリー上だけに置き、電源を切ると消えます。
 
+### セキュアブート
+
+PC に入っている Microsoft の鍵 → shim → Debian の鍵 → systemd-boot とカーネル → カーネルの部品 (ドライバー) の順に署名を確かめます。
+鍵の登録は要りません。
+
+- 起動時に署名のエラーが出る PC では、BIOS/UEFI の設定で「Microsoft 3rd Party UEFI CA」を許可します。項目がなければ、セキュアブートを無効にします。
+- 署名で守られるのは、起動プログラム、カーネル、ドライバーだけです。`initrd` と `.sfs` ファイル (Chromium など) の改ざんまでは防げません。
+- Alpine のカーネルより対応する機器が少し減ります。一部の小型タブレットのタッチパネルや、Surface の専用キーボードなどです。
+
 ### 自動更新
 
 端末の `/opt/kiosk/update` が、ビルドと同じ `make/make-system` を動かします。署名を検証した Alpine のパッケージから
-新しい版を作り、今の版の隣に置きます。独自の配布サーバーは要りません。
+新しい版を作り、今の版の隣に置きます。カーネルは Debian (backports と security) から取り、`make/debian-keys.gpg` の鍵で署名を確かめます。独自の配布サーバーは要りません。
 
 - 新しい版で 1 分動けば正式な版にします。起動に 3 回失敗すると、起動プログラムが前の版を選びます。
 - 失敗した組み合わせは `kiosk/state` に記録し、次の更新が出るまで試しません。
+- Debian から取れないときや、署名を確かめられないときは、カーネルだけ今の物を使い続けます。
+- Debian の鍵は数年ごとに新しくなります。この一式も、少なくとも 2 年に 1 度は作り直してください。
 - Mozc、日本語フォント、設定アプリ、起動プログラムは自動更新では変わりません。新しくするにはビルドし直します。
 
 ### フォルダー

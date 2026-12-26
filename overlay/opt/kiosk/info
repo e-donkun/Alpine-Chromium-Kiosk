@@ -9,5 +9,6 @@ for d in /sys/class/net/*; do
 done
 echo "メモリ: $(awk '/MemTotal/{printf "%d MB", $2/1024}' /proc/meminfo)"
 echo "ブラウザ: $(cat /opt/kiosk/browser.version) / $(cat /opt/kiosk/os.version)"
+echo "セキュアブート: $([ -e /run/secureboot ] && echo 有効 || echo 無効)"
 echo "この版: $(cat /opt/kiosk/id)$([ -e /run/ram-short ] && echo ' (メモリーが足りないため COPY_TO_RAM は無効)')"
 [ "$(conf AUTO_UPDATE yes)" = yes ] && echo "自動更新: $(cat /run/update-status 2>/dev/null || echo 有効)" || echo "自動更新: 無効"

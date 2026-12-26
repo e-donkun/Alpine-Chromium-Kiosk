@@ -11,11 +11,24 @@ SQ=(-noappend -quiet -no-progress -no-xattrs -comp zstd -Xcompression-level "${Z
 R=$W/root K=$W/kern F=$W/fw B=$W/browser D=$W/base I=$W/initrd
 apk() { local r=$1; shift; mkdir -p "$r"; "$APK" --arch x86_64 --keys-dir "$A/keys" ${CACHE:+--cache-dir "$CACHE"} --root "$r" --initdb \
   -X "$M/$REL/main" -X "$M/$REL/community" "$@" > "$W/apk.log" 2>&1 || { tail -20 "$W/apk.log" >&2; return 1; }; }
-versions() { apk "$1" "${@:2}" add; apk "$1" "${@:2}" add --simulate $PKGS linux-lts linux-firmware-none; sed -nE 's/^\([ 0-9/]+\) Installing (.*) \((.*)\)$/\1 \2/p' "$W/apk.log" | sort; }
+versions() { apk "$1" "${@:2}" add; apk "$1" "${@:2}" add --simulate $PKGS; sed -nE 's/^\([ 0-9/]+\) Installing (.*) \((.*)\)$/\1 \2/p' "$W/apk.log" | sort; }
 for d in root kern fw browser base initrd sim; do rm -rf "${W:?}/$d"; done
 mkdir -p "$W/tmp" "$OUT"; export TMPDIR=$W/tmp
 
 versions "$W/sim" > "$W/packages"; [[ -s $W/packages ]] || { echo "パッケージの一覧を取得できません" >&2; exit 1; }
+# カーネルは Debian の署名済みの物を使う (セキュアブートで起動できる)
+kver() { sed -n 's/^debian-kernel //p' "$1"; }
+okv=; [[ -z $OLD ]] || okv=$(kver "$OLD/opt/kiosk/packages")
+use_kernel() { { grep -v '^debian-kernel ' "$W/packages"; echo "debian-kernel $1"; } | sort > "$W/packages.new"; mv "$W/packages.new" "$W/packages"; }
+rm -rf "$W/debian" "$W/kernel-stale"
+if "$A/debian-get" index "$W/debian" stable-backports stable-security && nkv=$("$A/debian-get" version "$W/debian"); then
+  # 古い版には戻さない
+  [[ -z $okv || $(printf '%s\n' "$okv" "$nkv" | sort -V | tail -1) == "$nkv" ]] || nkv=$okv
+else
+  [[ -n $okv ]] || { echo "Debian のカーネルの一覧を取得できません" >&2; exit 1; }
+  echo "Debian のカーネルの一覧を取得できないため、カーネルは今の物を使います"; nkv=$okv; touch "$W/kernel-stale"
+fi
+use_kernel "$nkv"
 [[ ${1:-} != check ]] || exit 0
 
 echo "パッケージを取得しています"
@@ -31,7 +44,7 @@ ver=$(chroot "$R" /usr/lib/chromium/chromium --version 2>/dev/null | grep -o '[0
   [[ ! -d usr/share/locale ]] || find usr/share/locale -mindepth 1 -maxdepth 1 ! -name ja ! -name 'locale.alias' -exec rm -rf {} +
   # プログラムは、キオスクの処理から呼ぶ物だけを残す (busybox のコマンドはリンクなので対象外)
   for f in $(find bin sbin usr/bin usr/sbin -maxdepth 1 -type f); do case ${f##*/} in
-    busybox|bbsuid|bwrap|bash|apk|mksquashfs|zstd|scanelf|cpio|mke2fs|mkfs.fat|sfdisk|efibootmgr|kmod|udevd|udevadm|Xorg|Xorg.wrap|X|xkbcomp|xauth|xset|xprintidle|openbox|fcitx5|pulseaudio|openssl|dbus-daemon|dbus-run-session|iw|wpa_supplicant|fc-cache|gtk-query-immodules-3.0|kiosk-settings) ;;
+    busybox|bbsuid|bwrap|bash|apk|curl|gpgv|xz|mksquashfs|zstd|scanelf|cpio|mke2fs|mkfs.fat|sfdisk|efibootmgr|kmod|udevd|udevadm|Xorg|Xorg.wrap|X|xkbcomp|xauth|xset|xprintidle|openbox|fcitx5|pulseaudio|openssl|dbus-daemon|dbus-run-session|iw|wpa_supplicant|fc-cache|gtk-query-immodules-3.0|kiosk-settings) ;;
     *) rm -f "$f" ;; esac; done
   rm -rf usr/lib/{directfb-1.7-7,imlib2,gtk-2.0,vdpau,gnome-settings-daemon-3.0,llvm23,libproxy,pcsc,ts,gstreamer-1.0,libheif,pipewire-0.3,spa-0.2,jack,avahi} usr/libexec/{gstreamer-1.0,installed-tests} usr/share/{hwdata,iso-codes,xml,pipewire,spa-0.2,gstreamer-1.0,sounds,gettext,aclocal,pkgconfig}
   rm -rf usr/share/fcitx5/{emoji,unicode,spell}
@@ -42,7 +55,7 @@ ver=$(chroot "$R" /usr/lib/chromium/chromium --version 2>/dev/null | grep -o '[0
 cp -r "$A/overlay/." "$R/"; mkdir -p "$R/opt/kiosk/assets"; cp -r "$A/." "$R/opt/kiosk/assets/"; cp "$A"/{kiosk-settings,splash-fb,splash-x} "$R/usr/bin/"; cp "$A/kiosk.conf" "$R/opt/kiosk/default.conf"
 chmod 755 "$R"/usr/bin/{kiosk-settings,splash-fb,splash-x} "$R"/opt/kiosk/{boot,session,user-session,setup,net,apply,info,save-conf,wifi-scan,parse-scan,update,install,mark-good}
 echo "Chromium $ver" > "$R/opt/kiosk/browser.version"; echo "Alpine Linux $(cat "$R/etc/alpine-release")" > "$R/opt/kiosk/os.version"
-echo "$ID" > "$R/opt/kiosk/id"; echo "$REL" > "$R/opt/kiosk/rel"; cp "$W/packages" "$R/opt/kiosk/packages"
+echo "$ID" > "$R/opt/kiosk/id"; echo "$REL" > "$R/opt/kiosk/rel"; PKGLIST=$R/opt/kiosk/packages; cp "$W/packages" "$PKGLIST"
 echo 'kiosk:x:1100:1100:kiosk:/home/kiosk:/bin/sh' >> "$R/etc/passwd"; echo 'kiosk:!:19000:0:99999:7:::' >> "$R/etc/shadow"; echo 'kiosk:x:1100:' >> "$R/etc/group"
 sed -i 's/^root:[^:]*:/root:!:/' "$R/etc/shadow"; rm -f "$R/etc/motd"; mkdir -p "$R"/{mnt/kiosk,run,proc,sys,dev,tmp,home,lib/modules,lib/firmware}
 cp "$R"/usr/share/wireless-regdb/regulatory.db* "$R/lib/firmware/" 2>/dev/null || :
@@ -62,15 +75,21 @@ chroot "$R" /usr/bin/gtk-query-immodules-3.0 --update-cache 2>/dev/null || :
 # 作った物が最低限動くことを確かめる
 chroot "$R" /usr/lib/chromium/chromium --version >/dev/null; [[ -e $R/usr/lib/libgtk-3.so.0 && -x $R/usr/libexec/Xorg && -x $R/usr/bin/openbox ]]
 
-kver() { sed -n 's/^linux-lts //p' "$1"; }
+if [[ $nkv != "$okv" ]] && ! "$A/debian-get" kernel "$W/debian" "$K"; then
+  [[ -n $okv ]] || exit 1
+  echo "カーネルを取得できないため、今の物を使います"; rm -rf "$K"; use_kernel "$okv"; cp "$W/packages" "$PKGLIST"
+fi
 if [[ -n $OLD && $(kver "$W/packages") == "$(kver "$OLD/opt/kiosk/packages")" ]]; then
   echo "カーネルは変わっていないので、今の物を使います"
   cp "$OLDDIR"/{vmlinuz,initrd,base.sfs} "$OUT/"; same_kernel=1
 else
   same_kernel=
   echo "カーネルを準備しています"
-  apk "$K" add --no-scripts linux-lts linux-firmware-none
-  kv=$(ls "$K/lib/modules"); km=$K/lib/modules/$kv; cp "$K/boot/vmlinuz-lts" "$OUT/vmlinuz"
+  [[ -d $K/lib/modules ]] || { mkdir -p "$K/lib"; mv "$K/usr/lib/modules" "$K/lib/"; }
+  kv=$(ls "$K/lib/modules"); km=$K/lib/modules/$kv; [[ -n $kv && $kv != *$'\n'* ]]
+  if [[ -f $km/vmlinuz ]]; then mv "$km/vmlinuz" "$OUT/vmlinuz"; else cp "$K/boot/vmlinuz-$kv" "$OUT/vmlinuz"; fi
+  grep -aq 'Debian Secure Boot CA' "$OUT/vmlinuz" || { echo "カーネルに署名がありません" >&2; exit 1; }
+  rm -rf "$km"/{build,source,config,System.map}; depmod -b "$K" "$kv"
   cp -al "$km/kernel" "$W/tmp/kernel-all"; cp "$km/modules.dep" "$W/tmp/dep"
   # PC のキオスクで使わない種類を除く
   ( cd "$km/kernel"
@@ -91,9 +110,14 @@ else
       *) rm -f "$km/$m"; break ;; esac; done
   done
   rm -rf "$W/tmp/kernel-all"
-  find "$km" -name '*.ko.gz' -print0 | xargs -0 gunzip -f; rm -f "$km"/vmlinuz "$km"/modules.*.bin "$km/modules.dep"
-  depmod -a -e -F "$K/boot/System.map-$kv" -b "$K" "$kv" 2> "$W/depmod.err"
-  if grep -q 'unknown symbol' "$W/depmod.err"; then echo "カーネル部品が足りません:" >&2; head "$W/depmod.err" >&2; exit 1; fi
+  # 残した部品が必要とする物が、全部そろっていることを確かめる
+  sed 's/://' "$W/tmp/dep" | while read -r m deps; do [[ -e $km/$m ]] || continue; for d in $deps; do [[ -e $km/$d ]] || echo "$m: $d"; done; done > "$W/missing"
+  [[ ! -s $W/missing ]] || { echo "カーネル部品が足りません:" >&2; head "$W/missing" >&2; exit 1; }
+  # 圧縮だけを外す。中の署名は残る (セキュアブートが有効だと、署名のない部品は読み込めない)
+  find "$km" -name '*.ko.xz' -print0 | xargs -0 -r -n 64 -P "${JOBS:-$(nproc)}" xz -d; rm -f "$km"/modules.*.bin "$km/modules.dep"
+  find "$km" -name '*.ko' -print0 | xargs -0 -n 1 -P "${JOBS:-$(nproc)}" sh -c 'tail -c 28 "$0" | grep -q "Module signature appended" || echo "$0"' > "$W/unsigned"
+  [[ ! -s $W/unsigned ]] || { echo "署名のないカーネル部品があります:" >&2; head "$W/unsigned" >&2; exit 1; }
+  depmod -b "$K" "$kv"
   mkdir -p "$D/lib/modules"; cp -a "$km" "$D/lib/modules/"
   kbranch() { kver "$1" | cut -d. -f1,2; }
   if [[ -n $OLD && $(kbranch "$W/packages") == "$(kbranch "$OLD/opt/kiosk/packages")" ]]; then
@@ -108,7 +132,7 @@ else
   for m in $INITRD_MODULES; do
     modprobe -d "$K" -S "$kv" --show-depends "$m" 2>/dev/null | awk '$1=="insmod"{print $2}' || :
   done | sort -u | while read -r f; do d=$I/lib/modules/$kv/${f#*"$kv/"}; mkdir -p "$(dirname "$d")"; cp "$f" "$d"; done
-  for m in usb-storage vfat squashfs overlay nvme ahci xhci-pci; do find "$I" -name "$m.ko" | grep -q . || { echo "initrd に $m がありません" >&2; exit 1; }; done
+  for m in usb-storage vfat squashfs overlay nvme ahci xhci-pci; do find "$I" -name "$m.ko" | grep -q . || grep -q "/$m\.ko" "$km/modules.builtin" || { echo "initrd に $m がありません" >&2; exit 1; }; done
   cp "$km"/modules.{order,builtin,builtin.modinfo} "$I/lib/modules/$kv/"; depmod -b "$I" "$kv"
   ( cd "$I"; find . | cpio -o -H newc -R 0:0 --quiet ) | zstd -19 -q > "$OUT/initrd"
   rm -rf "$K" "$I"

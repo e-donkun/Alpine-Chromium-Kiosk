@@ -59,12 +59,12 @@ run_update() (
 	for r in latest-stable "$branch"; do
 		REL=$r OUT=$W/none ID=x "$ASSETS/make-system" check >> /var/log/update.log 2>&1 || { status "パッケージの一覧を取得できません ($r)"; continue; }
 		r=v$(ver alpine-release $W/packages | cut -d. -f1,2)
-		s=$(sum $W/packages)
-		if cmp -s $W/packages /opt/kiosk/packages; then setstate checked "$(now)"; status "最新です"; exit 0; fi
+		s=$(sum $W/packages); note=; [ ! -e $W/kernel-stale ] || note=" (カーネルの更新は確認できませんでした)"
+		if cmp -s $W/packages /opt/kiosk/packages; then setstate checked "$(now)"; status "最新です$note"; exit 0; fi
 		[ "$s" != "$(state bad)" ] || { status "前に起動できなかった組み合わせのため見送ります"; continue; }
 		# ブラウザの更新はすぐに、それ以外だけの更新は週に 1 回まとめて行う
 		if [ "$(ver chromium $W/packages)" = "$(ver chromium /opt/kiosk/packages)" ] && [ "${1:-}" != force ]; then
-			l=$(state last); [ $(( $(now) - ${l:-0} )) -ge 604800 ] || { setstate checked "$(now)"; status "ブラウザは最新です"; exit 0; }
+			l=$(state last); [ $(( $(now) - ${l:-0} )) -ge 604800 ] || { setstate checked "$(now)"; status "ブラウザは最新です$note"; exit 0; }
 		fi
 		id=$(date +%Y%m%d-%H%M); t=$U/tmp-$id
 		status "新しい版を準備しています (Chromium $(ver chromium $W/packages))"
@@ -73,7 +73,7 @@ run_update() (
 			(cd $t && sha256sum -c -s sha256) || { status "書き込んだファイルが壊れています。ドライブの故障かもしれません"; exit 1; }
 			mv $t "$U/$id" && sync && "$ASSETS/write-entries" /run/media "$id" +3 && sync || { rm -f /run/media/loader/entries/*"$id"*; status "切り替えに失敗しました"; exit 1; }
 			setstate last "$(now)"; setstate checked "$(now)"
-			status "新しい版 $id の準備ができました。次の起動から使います"; touch /run/update-ready; exit 0
+			status "新しい版 $id の準備ができました。次の起動から使います$note"; touch /run/update-ready; exit 0
 		fi
 		tail -5 /var/log/update.log >> /var/log/kiosk.log; status "新しい版を作れませんでした ($r)"; rm -rf $U/tmp-*
 	done
