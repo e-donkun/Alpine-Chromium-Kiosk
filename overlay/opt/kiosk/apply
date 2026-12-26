@@ -2,7 +2,7 @@
 # kiosk.conf の内容から X とブラウザの設定を生成する (起動時と、設定アプリで保存したとき)
 . /opt/kiosk/lib.sh
 
-# --- キーボード / X ---
+# --- キーボード / マウス / X ---
 kb=$(conf KEYBOARD jp | tr -cd 'a-z')
 case $kb in jp) model=jp106 ;; *) model=pc105 ;; esac
 mkdir -p /etc/X11/xorg.conf.d
@@ -20,6 +20,23 @@ Section "InputClass"
 	MatchIsKeyboard "on"
 	Option "XkbModel" "$model"
 	Option "XkbLayout" "$kb"
+EndSection
+# 中ボタンは左ボタンとして扱う (X の中クリックは、選択した文字の貼り付けになるため)
+Section "InputClass"
+	Identifier "kiosk mouse"
+	MatchIsPointer "on"
+	MatchDriver "libinput"
+	Option "ButtonMapping" "1 1 3"
+EndSection
+# タッチパッドは押す場所ではなく指の本数で区別する (1 本 = 左、2 本 = 右、3 本 = 中 → 左)。軽く触れるタップも同じ
+Section "InputClass"
+	Identifier "kiosk touchpad"
+	MatchIsTouchpad "on"
+	MatchDriver "libinput"
+	Option "ClickMethod" "clickfinger"
+	Option "Tapping" "on"
+	Option "TappingButtonMap" "lrm"
+	Option "ButtonMapping" "1 1 3"
 EndSection
 X
 
