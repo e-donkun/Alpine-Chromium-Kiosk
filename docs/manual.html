@@ -3,7 +3,7 @@
 body{font:9.6pt/1.6 "Noto Sans CJK JP",sans-serif;color:#1c2733;margin:0}
 .pg{height:270mm;overflow:hidden;padding-right:.5mm}.pg+.pg{break-before:page}
 h1{font-size:19pt;line-height:1.3;margin:0;color:#005a9e}.lead{margin:1mm 0 4mm;color:#4a5866}
-h2{font-size:12pt;line-height:1.4;margin:5mm 0 1.8mm;padding-bottom:.8mm;border-bottom:1.5pt solid #0078d7;color:#005a9e}
+h2{font-size:12pt;line-height:1.4;margin:4.4mm 0 1.6mm;padding-bottom:.8mm;border-bottom:1.5pt solid #0078d7;color:#005a9e}
 ol,ul{margin:0;padding-left:5.5mm}li{margin:.9mm 0}p{margin:1mm 0}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:0 8mm}.fig{display:grid;grid-template-columns:1fr 60mm;gap:6mm;align-items:start}
 img{width:100%;border:.6pt solid #b8c4d0;display:block}figure{margin:0}figcaption{font-size:8pt;color:#4a5866;margin-top:.8mm}
@@ -13,8 +13,8 @@ pre{font:8.6pt/1.5 "Noto Sans Mono CJK JP",monospace;background:#eef2f6;margin:1
 .warn{background:#fff4e0;border:.6pt solid #e0a030;padding:1.6mm 3mm;margin:2mm 0}
 </style>
 <div class="pg"><h1>ブラウザキオスク 利用マニュアル</h1><p class="lead">PC を Web ブラウザ専用の端末にします。Alpine Linux と Chromium で動きます。</p>
-<h2>用意する物</h2><ul><li>64 ビットの UEFI で起動する PC (メモリー 4GB 以上を推奨)</li><li>USB メモリ (8GB 以上を推奨)、または SSD</li><li>配布ファイル <code>alpine-kiosk.zip</code> (約 540MB)</li></ul>
-<h2>使い始める</h2><div class="fig"><ol><li>USB メモリを <b>FAT32</b> でフォーマットします。中身は消えます。</li><li>zip の中身を<b>全部</b>、USB メモリのいちばん上に展開します。<code>EFI</code>、<code>kiosk</code>、<code>loader</code>、<code>kiosk.conf</code> が並べば正しい状態です。</li><li>PC の設定 (BIOS/UEFI) で<b>セキュアブートを無効</b>にします。</li><li>USB メモリを挿し、起動する機器に選んで電源を入れます。</li><li>4 桁の PIN を決め、確認のためもう一度入力します。</li><li>最初に開くページなどを入力し、「保存」を押します。</li></ol>
+<h2>用意する物</h2><ul><li>64 ビットの UEFI で起動する PC (メモリー 4GB 以上を推奨)</li><li>USB メモリ (8GB 以上を推奨)、または SSD</li><li>配布ファイル <code>alpine-kiosk.zip</code> (約 550MB)</li></ul>
+<h2>使い始める</h2><div class="fig"><ol><li>USB メモリを <b>FAT32</b> でフォーマットします。中身は消えます。</li><li>zip の中身を<b>全部</b>、USB メモリのいちばん上に展開します。<code>EFI</code>、<code>kiosk</code>、<code>loader</code>、<code>kiosk.conf</code> が並べば正しい状態です。</li><li>USB メモリを挿し、起動する機器に選んで電源を入れます。<b>セキュアブートは有効のまま</b>で使えます。</li><li>4 桁の PIN を決め、確認のためもう一度入力します。</li><li>最初に開くページなどを入力し、「保存」を押します。</li></ol>
 <figure><img src="images/pin.png"><figcaption>初回に出る PIN の設定画面</figcaption></figure></div>
 <p>使用中は USB メモリを挿したままにします。日本語入力は<b>半角/全角</b>キーで切り替えます。</p>
 <h2>設定を変える</h2><div class="fig"><div><p><kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>S</kbd> を押し、PIN を入力します。</p><table><tr><th>表示</th><td>最初に開くページ、全画面表示、許可するサイト、無操作時の再起動、画面を消す時間</td></tr><tr><th>ネットワーク</th><td>Wi-Fi、固定 IP、DNS、プロキシ (有線 LAN は自動で接続)</td></tr><tr><th>端末</th><td>キーボード、PIN の変更、電源、自動更新、内蔵ディスクへのインストール</td></tr></table></div>
@@ -32,12 +32,12 @@ create partition primary size=16384
 format fs=fat32 quick label=KIOSK
 assign</pre><div><p>ここで、できたドライブに zip の中身を全部展開します。終わったら次を入力します。</p><pre>set id=c12a7328-f81f-11d2-ba4b-00a0c93ec93b
 exit</pre><p>この区画は Windows から見えなくなり、PC が起動用の区画として認識します。</p></div></div>
-<div class="warn"><b>注意:</b> <code>select disk</code> の番号を間違えると、別のディスクの中身が消えます。<code>list disk</code> の容量で必ず確かめてください。</div>
-<h2>自動更新</h2><ul><li>Chromium と Alpine Linux の更新を毎日確認し、新しい版を用意します。午前 3 時台に操作がなければ、再起動して切り替えます。その時刻に電源が切れている PC では、次の起動から切り替わります。</li><li>新しい版で起動に 3 回失敗すると、自動で前の版に戻ります。</li><li>ドライブに 4GB ほどの空きが必要です (メモリーが 6GB 以上の PC では 1GB)。</li><li>確認する時刻は <code>kiosk.conf</code> の <code>UPDATE_TIME</code> で変えられます。</li></ul>
+<div class="warn"><b>注意:</b> <code>select disk</code> の番号を間違えると、別のディスクが消えます。容量で必ず確かめてください。</div>
+<h2>自動更新</h2><ul><li>Chromium と Alpine Linux、カーネルの更新を毎日確認し、新しい版を用意します。午前 3 時台に操作がなければ、再起動して切り替えます。その時刻に電源が切れている PC では、次の起動から切り替わります。</li><li>新しい版で起動に 3 回失敗すると、自動で前の版に戻ります。</li><li>ドライブに 4GB ほどの空きが必要です (メモリーが 6GB 以上の PC では 1GB)。</li><li>確認する時刻は <code>kiosk.conf</code> の <code>UPDATE_TIME</code> で変えられます。</li></ul>
 <h2>困ったとき</h2><table>
-<tr><th>起動しない</th><td>セキュアブートが無効か、FAT32 か、<code>EFI</code> フォルダーがドライブのいちばん上にあるかを確かめます。</td></tr>
+<tr><th>起動しない</th><td>FAT32 か、<code>EFI</code> フォルダーがドライブのいちばん上にあるかを確かめます。署名のエラーが出るときは、BIOS/UEFI で「Microsoft 3rd Party UEFI CA」を許可するか、セキュアブートを無効にします。</td></tr>
 <tr><th>PIN を忘れた</th><td>ドライブを別の PC につなぎ、<code>pin.dat</code> を消して起動すると、決め直せます。</td></tr>
-<tr><th>画面が乱れる</th><td>電源を入れた直後にスペースキーを何度も続けて押してメニューを出し、<code>safe graphics</code> を選びます。</td></tr>
+<tr><th>画面が乱れる</th><td>電源を入れた直後にスペースキーを何度も押してメニューを出し、<code>safe graphics</code> を選びます。</td></tr>
 <tr><th>設定を間違えた</th><td><code>kiosk.conf</code> をメモ帳で直して再起動します。設定画面を開けないときにも使えます。</td></tr>
 <tr><th>ページが開かない</th><td>設定画面の「端末」で IP アドレスを確かめ、「許可するサイト」も見直します。</td></tr>
 <tr><th>社内の証明書が要る</th><td><code>certs</code> フォルダーに証明書 (<code>.crt</code> / <code>.pem</code> / <code>.cer</code>) を置いて再起動します。</td></tr></table>

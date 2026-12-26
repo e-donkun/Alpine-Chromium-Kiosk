@@ -16,6 +16,7 @@ modprobe -a loop vfat nls_cp437 nls_utf8 nls_iso8859-1 uas sd_mod mmc_block efiv
 mount -t efivarfs none /sys/firmware/efi/efivars 2>/dev/null
 uuid=$(cat /sys/firmware/efi/efivars/LoaderDevicePartUUID-* 2>/dev/null | tail -c +5 | tr -d '\000' | tr A-F a-f)
 ls /sys/firmware/efi/efivars/LoaderInfo-* >/dev/null 2>&1 && known=1 || known=
+[ "$(cat /sys/firmware/efi/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c 2>/dev/null | tail -c 1 | od -An -tu1 | tr -d ' ')" = 1 ] && touch /run/secureboot
 umount /sys/firmware/efi/efivars 2>/dev/null
 n=0 found=
 while [ -z "$found" ]; do

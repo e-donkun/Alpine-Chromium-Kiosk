@@ -4,7 +4,9 @@
  1. USB メモリ (8GB 以上を推奨) または SSD の区画を FAT32 でフォーマットします。
  2. この zip の中身を、フォルダーごと全部、その区画のいちばん上にコピーします。
     (EFI、kiosk、loader、certs、kiosk.conf が並んだ状態にします)
- 3. PC の設定 (BIOS/UEFI) でセキュアブートを無効にし、その USB メモリか SSD から起動します。
+ 3. その USB メモリか SSD から起動します。セキュアブートは有効のままで使えます。
+    署名のエラー (Security Violation など) が出るときは、PC の設定 (BIOS/UEFI) で
+    「Microsoft 3rd Party UEFI CA」を許可するか、セキュアブートを無効にします。
  4. 最初の起動で 4 桁の PIN を決め、最初に開くページなどを設定します。
 
 ■ 設定を変えるとき
@@ -41,7 +43,7 @@
  最後の set id を入れると、この区画は Windows から見えなくなり、PC が起動用の区画として認識します。
 
 ■ 自動更新
- Chromium と Alpine Linux の更新を、毎日 1 回確認して取り込みます (AUTO_UPDATE=no で止められます)。
+ Chromium と Alpine Linux、カーネルの更新を、毎日 1 回確認して取り込みます (AUTO_UPDATE=no で止められます)。
  新しい版で 3 回続けて起動できなければ、自動で前の版に戻ります。
  ドライブには 4GB ほどの空きが必要です (メモリーが 6GB 以上の PC では 1GB で足ります)。
  COPY_TO_RAM=yes にした場合は自動更新できません。

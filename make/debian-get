@@ -1,0 +1,60 @@
+#!/bin/bash
+# Debian の署名済みパッケージを取り寄せる (セキュアブートで起動できるカーネルと起動プログラム)。
+# 配布元の一覧の署名 (debian-keys.gpg) と、各ファイルの SHA-256 を必ず確かめる。
+#   debian-get index <作業場所> <suite>...     : パッケージの一覧を取り、署名を確かめる
+#   debian-get version <作業場所>              : いちばん新しい署名済みカーネルの版
+#   debian-get kernel <作業場所> <展開先>      : そのカーネル一式を展開する
+#   debian-get package <作業場所> <展開先> <名前>... : 名前を指定して展開する
+set -euo pipefail
+here=$(cd "$(dirname "$0")" && pwd); cmd=$1 T=$2; shift 2
+MD=${DEBIAN_MIRROR:-https://deb.debian.org}
+get() { curl -fsSL --retry 3 --connect-timeout 20 --speed-limit 1000 --speed-time 60 -o "$2" "$1"; }
+root() { case $1 in *-security) echo "$MD/debian-security" ;; *) echo "$MD/debian" ;; esac; }
+index() {
+  local s=$1 d=$T/$1 u h v; u=$(root "$s"); rm -rf "$d"; mkdir -p "$d"
+  get "$u/dists/$s/InRelease" "$d/InRelease"
+  # 知らない鍵の署名が混ざっていてもよいが、登録済みの鍵の正しい署名が 1 つ以上あり、壊れた署名がないこと
+  gpgv --keyring "$here/debian-keys.gpg" --status-fd 3 --output - "$d/InRelease" > "$d/Release" 3> "$d/status" 2> "$d/log" || :
+  grep -q '^\[GNUPG:\] GOODSIG ' "$d/status" && grep -q '^\[GNUPG:\] VALIDSIG ' "$d/status" && ! grep -q '^\[GNUPG:\] BADSIG ' "$d/status" && [[ -s $d/Release ]] || { echo "Debian の署名を確認できません ($s)" >&2; return 1; }
+  # 古い一覧を渡され続けることを防ぐ
+  v=$(sed -n 's/^Valid-Until: //p' "$d/Release")
+  if [[ -n $v ]]; then
+    v=$(awk -v s="$v" 'BEGIN{split(s,a,"[ :]+"); m=(index("JanFebMarAprMayJunJulAugSepOctNovDec",a[3])+2)/3; printf "%04d%02d%02d%02d%02d%02d",a[4],m,a[2],a[5],a[6],a[7]}')
+    [[ $(date -u +%Y%m%d%H%M%S) < $v ]] || { echo "Debian の一覧の期限が切れています ($s)" >&2; return 1; }
+  fi
+  h=$(awk '$3=="main/binary-amd64/Packages.xz" && length($1)==64 {print $1; exit}' "$d/Release"); [[ -n $h ]]
+  get "$u/dists/$s/main/binary-amd64/by-hash/SHA256/$h" "$d/Packages.xz"
+  echo "$h  $d/Packages.xz" | sha256sum -c - > /dev/null
+  # 1 パッケージ 1 行 (名前 版 ファイル SHA-256 依存) にする
+  xz -dc "$d/Packages.xz" | awk -v r="$u" 'function out(){ if (p) print p, v, r "/" f, h, d; p=v=f=h=""; d="-" } BEGIN{d="-"}
+    /^Package: /{p=$2} /^Version: /{v=$2} /^Filename: /{f=$2} /^SHA256: /{h=$2} /^Depends: /{d=$0; sub(/^Depends: /,"",d)} /^$/{out()} END{out()}' > "$d/list"
+  rm -f "$d/Packages.xz"; [[ -s $d/list ]]
+}
+newest() { awk -v p="$1" '$1==p{print $2}' "$T"/*/list | sort -V | tail -1; }   # 名前 → 版
+unpack() ( # .deb (ar 形式) から data.tar を取り出して展開する。中身の正しさは SHA-256 で確認済み
+  set +o pipefail; f=$1 to=$2 pos=8; size=$(stat -c %s "$f")
+  while (( pos < size )); do
+    read -r name n < <(tail -c +$((pos+1)) "$f" | head -c 60 | awk '{print $1, substr($0,49,10)+0}')
+    [[ $n =~ ^[1-9][0-9]*$ ]] || exit 1
+    case $name in data.tar*)
+      tail -c +$((pos+61)) "$f" | head -c "$n" | case ${name%/} in *.xz) xz -dc ;; *.zst) zstd -dc ;; *.gz) gunzip -c ;; *) cat ;; esac | tar xf - -C "$to"; exit ;; esac
+    pos=$((pos+60+n+n%2))
+  done; exit 1
+)
+package() { # 展開先 名前 版
+  local u h f=$T/pkg.deb; read -r u h < <(awk -v p="$2" -v v="$3" '$1==p && $2==v {print $3, $4; exit}' "$T"/*/list) || { echo "パッケージがありません: $2" >&2; return 1; }
+  get "$u" "$f"; echo "$h  $f" | sha256sum -c - > /dev/null; mkdir -p "$1"; unpack "$f" "$1"; rm -f "$f"
+}
+case $cmd in
+index) for s; do index "$s"; done ;;
+version) v=$(newest linux-image-amd64); [[ -n $v ]]; echo "$v" ;;
+kernel)
+  v=$(newest linux-image-amd64); todo=linux-image-amd64 done=
+  while [[ -n $todo ]]; do
+    n=${todo%% *}; todo=${todo#"$n"}; todo=${todo# }
+    [[ " $done " != *" $n "* ]] || continue; done+=" $n"
+    [[ $n == linux-image-amd64 ]] || package "$1" "$n" "$v"
+    todo+=" $(awk -v p="$n" -v v="$v" '$1==p && $2==v {$1=$2=$3=$4=""; print; exit}' "$T"/*/list | tr ',|' '\n\n' | awk '$1 ~ /^linux-(image|base|binary|modules)-[0-9].*-amd64$/ {print $1}' | sort -u | tr '\n' ' ')"; todo=$(echo $todo)
+  done ;;
+package) to=$1; shift; for n; do package "$to" "$n" "$(newest "$n")"; done ;;
+esac

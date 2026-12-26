@@ -1,10 +1,10 @@
 #!/bin/bash
 # Alpine Linux のブラウザキオスクを作る。x86_64 の Linux 上で root で実行する。
-# 必要: curl tar squashfs-tools zstd kmod cpio zip pax-utils
+# 必要: curl gpgv tar xz squashfs-tools zstd kmod cpio zip pax-utils
 #   WORK=作業場所 OUT=出力先 ./build.sh
 set -euo pipefail
 cd "$(dirname "$0")"; here=$PWD
-for c in curl mksquashfs zstd modinfo depmod cpio zip scanelf; do command -v $c >/dev/null || { echo "コマンドがありません: $c" >&2; exit 1; }; done
+for c in curl gpgv xz mksquashfs zstd modinfo depmod cpio zip scanelf; do command -v $c >/dev/null || { echo "コマンドがありません: $c" >&2; exit 1; }; done
 export W=${WORK:-$here/work}; Z=${OUT:-$here/dist}; mkdir -p "$W/cache" "$Z"; W=$(cd "$W" && pwd); Z=$(cd "$Z" && pwd)
 exec 8> "$W/lock"; flock -n 8 || { echo "この作業場所では別のビルドが動いています" >&2; exit 1; }
 export REL=${REL:-v3.25} CACHE=$W/cache APK=$W/apk.static ASSETS=$W/assets ID=${ID:-$(date +%Y%m%d)}; M=${MIRROR:-https://dl-cdn.alpinelinux.org/alpine}
@@ -25,8 +25,13 @@ chroot "$D" /bin/sh -c 'cd /tmp && gcc -O2 -s -Wall -D_FORTIFY_SOURCE=2 -fstack-
 rm -rf "$ASSETS"; mkdir -p "$ASSETS"; cp -r make/. overlay "$ASSETS/"; cp "$D"/tmp/{kiosk-settings,splash-fb,splash-x} "$W/serif.otf" config/kiosk.conf "$ASSETS/"
 X=$W/usb; rm -rf "$X"; mkdir -p "$X"/{EFI/BOOT,loader/entries,certs}
 OUT=$X/kiosk/$ID ZLEVEL=${ZLEVEL:-22} make/make-system
-[[ -f $W/bootx64.efi ]] || { rm -rf "$W/sdb"; mkdir "$W/sdb"; apk --root "$W/sdb" add --no-scripts systemd-boot; cp "$W/sdb/usr/lib/systemd/boot/efi/systemd-bootx64.efi" "$W/bootx64.efi"; }
-cp "$W/bootx64.efi" "$X/EFI/BOOT/BOOTX64.EFI"; cp config/loader.conf "$X/loader/"
+# 起動プログラム。Microsoft が署名した shim が Debian の署名を確かめ、systemd-boot (grubx64.efi の名前で置く) を起動する
+if [[ ! -f $W/efi/grubx64.efi ]]; then
+  rm -rf "$W/efi" "$W/efi.d"; make/debian-get index "$W/efi.i" stable
+  make/debian-get package "$W/efi.i" "$W/efi.d" shim-signed systemd-boot-efi-amd64-signed; mkdir "$W/efi"
+  cp "$W/efi.d/usr/lib/shim/shimx64.efi.signed" "$W/efi/BOOTX64.EFI"; cp "$W/efi.d/usr/lib/systemd/boot/efi/systemd-bootx64.efi.signed" "$W/efi/grubx64.efi"
+fi
+cp "$W"/efi/{BOOTX64.EFI,grubx64.efi} "$X/EFI/BOOT/"; cp config/loader.conf "$X/loader/"
 make/write-entries "$X" "$ID"
 crlf() { sed 's/\r$//; s/$/\r/' "$1" > "$2"; }
 crlf config/kiosk.conf "$X/kiosk.conf"; crlf config/certs-readme.txt "$X/certs/readme.txt"; crlf config/はじめにお読みください.txt "$X/はじめにお読みください.txt"
