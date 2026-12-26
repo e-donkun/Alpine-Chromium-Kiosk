@@ -17,7 +17,7 @@ pre{font:8.6pt/1.5 "Noto Sans Mono CJK JP",monospace;background:#eef2f6;margin:1
 <h2>使い始める</h2><div class="fig"><ol><li>USB メモリを <b>FAT32</b> でフォーマットします。中身は消えます。</li><li>zip の中身を<b>全部</b>、USB メモリのいちばん上に展開します。<code>EFI</code>、<code>kiosk</code>、<code>loader</code>、<code>kiosk.conf</code> が並べば正しい状態です。</li><li>USB メモリを挿し、起動する機器に選んで電源を入れます。<b>セキュアブートは有効のまま</b>で使えます。</li><li>4 桁の PIN を決め、確認のためもう一度入力します。</li><li>最初に開くページなどを入力し、「保存」を押します。</li></ol>
 <figure><img src="images/pin.png"><figcaption>初回に出る PIN の設定画面</figcaption></figure></div>
 <p>使用中は USB メモリを挿したままにします。日本語入力は<b>半角/全角</b>キーで切り替えます。</p>
-<h2>設定を変える</h2><div class="fig"><div><p><kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>S</kbd> を押し、PIN を入力します。</p><table><tr><th>表示</th><td>最初に開くページ、全画面表示、右上の状態表示 (ネットワーク、電源、時計)、許可するサイト、無操作時の再起動、画面を消す時間</td></tr><tr><th>ネットワーク</th><td>Wi-Fi、固定 IP、DNS、プロキシ (有線 LAN は自動で接続)</td></tr><tr><th>端末</th><td>キーボード、PIN の変更、電源、自動更新、内蔵ディスクへのインストール</td></tr></table></div>
+<h2>設定を変える</h2><div class="fig"><div><p><kbd>Ctrl</kbd> + <kbd>Alt</kbd> + <kbd>S</kbd> を押すか、右上の状態表示を右クリックで 5 回続けて押し、PIN を入力します。</p><table><tr><th>表示</th><td>最初に開くページ、全画面表示、右上の状態表示 (ネットワーク、電池、時計)、許可するサイト、無操作時の再起動、画面を消す時間</td></tr><tr><th>ネットワーク</th><td>Wi-Fi、固定 IP、DNS、プロキシ (有線 LAN は自動で接続)</td></tr><tr><th>端末</th><td>キーボード、PIN の変更、電源、自動更新、内蔵ディスクへのインストール</td></tr></table></div>
 <figure><img src="images/settings-device.png"><figcaption>設定画面の「端末」</figcaption></figure></div>
 <h2>内蔵 SSD に入れる</h2><ol><li>USB メモリで起動し、設定を保存しておきます。</li><li>設定画面の「端末」で「内蔵ディスクにインストール」を押します。</li><li>ディスクを選び、確認欄にチェックを入れて「消去してインストール」を押します。</li><li>「完了しました」と出たら電源を切り、USB メモリを抜いて起動します。</li></ol>
 <div class="warn"><b>注意:</b> 選んだディスクの中身 (Windows を含む) は、すべて消えます。元には戻せません。</div></div>

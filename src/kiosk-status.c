@@ -1,6 +1,7 @@
 /* 画面の右上に、ネットワーク・電源・時計を重ねて表示する。ブラウザと同じ一般ユーザーの権限で動く
  *   kiosk-status dock  ブラウザのタブの行に重ねる。動画などの全画面表示の間は、ウィンドウマネージャーが下に隠す
- *   kiosk-status over  全画面のブラウザの上に重ねる (MODE=kiosk 用) */
+ *   kiosk-status over  全画面のブラウザの上に重ねる (MODE=kiosk 用)
+ * 表示の上を右クリックで 5 回押すと、設定アプリ (PIN が必要) を開く。ほかのクリックは下のブラウザに通す */
 #include <gtk/gtk.h>
 #include <gdk/gdkx.h>
 #include <arpa/inet.h>
@@ -17,10 +18,13 @@
 #define ICON 18
 #define GAP 6
 #define SEP 16
+#define CLICKS 5      /* 設定アプリを開く右クリックの回数と、次のクリックまでの時間 (ミリ秒) */
+#define CLICK_MS 2000
+#define REQ "/run/kiosk-req/settings"   /* session がこのファイルを見て画面を切り替える */
 #define LOW 15        /* 電池がこの % 以下なら赤くする */
 
 enum { NET_NONE, NET_NOIP, NET_WIRED, NET_WIFI };
-static int net = NET_NONE, bars = 0;                 /* bars: 電波の強さ 0~3 */
+static int net = NET_NONE, bars = 3;                 /* bars: 電波の強さ 0~3 */
 static gboolean ac = TRUE, charging; static int bat = -1; /* bat: 残量 %。-1 = 電池なし */
 static char *shown; static GtkWidget *win, *area;
 static const char *sys = "/sys";                     /* 試験のときだけ差し替える */
@@ -79,12 +83,18 @@ static char *route_dev(void) {
 	}
 	g_strfreev(l); g_free(s); return best;
 }
-static void read_signal(const char *dev) {
-	char *argv[] = { "iw", "dev", (char *)dev, "link", NULL }, *out = NULL, *p;
-	bars = 3;
-	if (g_spawn_sync(NULL, argv, NULL, G_SPAWN_SEARCH_PATH | G_SPAWN_STDERR_TO_DEV_NULL, NULL, NULL, &out, NULL, NULL, NULL) &&
-		out && (p = strstr(out, "signal:"))) { int v = atoi(p + 7); bars = v >= -60 ? 3 : v >= -70 ? 2 : v >= -80 ? 1 : 0; }
+static void signal_done(GObject *o, GAsyncResult *r, gpointer d) {
+	(void)d; char *out = NULL, *p;
+	g_subprocess_communicate_utf8_finish(G_SUBPROCESS(o), r, &out, NULL, NULL);
+	if (out && (p = strstr(out, "signal:"))) { int v = atoi(p + 7); bars = v >= -60 ? 3 : v >= -70 ? 2 : v >= -80 ? 1 : 0; }
+	else bars = 3;
 	g_free(out);
+}
+/* 結果は待たない。待つと、その間の右クリックが止まってしまう */
+static void read_signal(const char *dev) {
+	GSubprocess *p = g_subprocess_new(G_SUBPROCESS_FLAGS_STDOUT_PIPE | G_SUBPROCESS_FLAGS_STDERR_SILENCE, NULL, "iw", "dev", dev, "link", NULL);
+	if (!p) { bars = 3; return; }
+	g_subprocess_communicate_utf8_async(p, NULL, NULL, signal_done, NULL); g_object_unref(p);
 }
 static void read_net(void) {
 	char *base = g_build_filename(sys, "class/net", NULL), *def = route_dev(), *pick = NULL; const char *n;
@@ -135,10 +145,10 @@ static void icon_plug(cairo_t *c, double x, double y) {
 	cairo_move_to(c, x + 3.5, y + 6); cairo_line_to(c, x + 14.5, y + 6); cairo_line_to(c, x + 14.5, y + 8.5);
 	cairo_arc(c, x + 9, y + 8.5, 5.5, 0, G_PI); cairo_close_path(c); cairo_fill(c);
 }
-/* c = NULL なら幅を測るだけ。戻り値は次の x */
+/* c = NULL なら幅を測るだけ。text = NULL ならアイコンだけ。戻り値は次の x */
 static double item(cairo_t *c, PangoLayout *l, double x, void (*icon)(cairo_t *, double, double), const char *text, gboolean bad) {
 	int w, h;
-	if (icon) { if (c) icon(c, x, (H - ICON) / 2.); x += ICON + GAP; }
+	if (icon) { if (c) icon(c, x, (H - ICON) / 2.); x += ICON; if (!text) return x; x += GAP; }
 	pango_layout_set_text(l, text, -1); pango_layout_get_pixel_size(l, &w, &h);
 	if (c) { ink(c, bad, 1); cairo_move_to(c, x, (H - h) / 2.); pango_cairo_show_layout(c, l); }
 	return x + w;
@@ -149,14 +159,16 @@ static int paint(cairo_t *c) {
 	pango_layout_set_font_description(l, f); pango_font_description_free(f);
 	double x = PAD; char *s;
 	switch (net) {
-		case NET_WIFI: x = item(c, l, x, icon_wifi, "Wi-Fi", FALSE); break;
-		case NET_WIRED: x = item(c, l, x, icon_wired, "有線", FALSE); break;
+		case NET_WIFI: x = item(c, l, x, icon_wifi, NULL, FALSE); break;
+		case NET_WIRED: x = item(c, l, x, icon_wired, NULL, FALSE); break;
 		case NET_NOIP: x = item(c, l, x, icon_nonet, "IP なし", TRUE); break;
 		default: x = item(c, l, x, icon_nonet, "未接続", TRUE);
 	}
-	x += SEP;
-	if (bat < 0) s = g_strdup("AC"); else s = g_strdup_printf("%s %d%%", charging ? "充電中" : ac ? "AC" : "電池", bat);
-	x = item(c, l, x, ac ? icon_plug : icon_battery, s, !ac && bat <= LOW); g_free(s);
+	/* 電池のない PC では、電源は出さない */
+	if (bat >= 0) {
+		s = g_strdup_printf("%s%d%%", !ac ? "" : charging ? "充電中 " : "AC ", bat);
+		x = item(c, l, x + SEP, ac ? icon_plug : icon_battery, s, !ac && bat <= LOW); g_free(s);
+	}
 	GDateTime *t = g_date_time_new_now_local(); s = g_date_time_format(t, "%H:%M");
 	x = item(c, l, x + SEP, NULL, s, FALSE); g_free(s); g_date_time_unref(t);
 	g_object_unref(l); return (int)ceil(x) + PAD;
@@ -185,6 +197,30 @@ static gboolean tick(gpointer d) {
 	if (g_strcmp0(s, shown)) { g_free(shown); shown = s; place(); gtk_widget_queue_draw(area); } else g_free(s);
 	return G_SOURCE_CONTINUE;
 }
+/* ---- 右クリック ---- */
+static gboolean hidden;
+static gboolean on_visibility(GtkWidget *w, GdkEventVisibility *e, gpointer d) { (void)w; (void)d; hidden = e->state == GDK_VISIBILITY_FULLY_OBSCURED; return FALSE; }
+/* 右ボタンだけを先に受け取る。表示の上なら数え、それ以外はそのままブラウザに渡す */
+static GdkFilterReturn on_x(GdkXEvent *xe, GdkEvent *ge, gpointer root) {
+	static int count; static Time last;
+	XEvent *e = xe; (void)ge;
+	if ((e->type != ButtonPress && e->type != ButtonRelease) || e->xbutton.window != (Window)GPOINTER_TO_SIZE(root) || e->xbutton.button != 3) return GDK_FILTER_CONTINUE;
+	if (e->type == ButtonRelease) return GDK_FILTER_REMOVE;
+	int x, y, w, h; gdk_window_get_origin(gtk_widget_get_window(win), &x, &y); gtk_window_get_size(GTK_WINDOW(win), &w, &h);
+	gboolean in = !hidden && e->xbutton.x_root >= x && e->xbutton.x_root < x + w && e->xbutton.y_root >= y && e->xbutton.y_root < y + h;
+	XAllowEvents(e->xbutton.display, in ? AsyncPointer : ReplayPointer, e->xbutton.time); XFlush(e->xbutton.display);
+	if (!in) { count = 0; return GDK_FILTER_REMOVE; }
+	count = count && e->xbutton.time - last <= CLICK_MS ? count + 1 : 1; last = e->xbutton.time;
+	if (count >= CLICKS) { count = 0; g_file_set_contents(REQ, "", 0, NULL); }
+	return GDK_FILTER_REMOVE;
+}
+static void grab_right(void) {
+	GdkDisplay *d = gdk_display_get_default(); Display *x = GDK_DISPLAY_XDISPLAY(d); Window root = DefaultRootWindow(x);
+	gdk_window_add_filter(NULL, on_x, GSIZE_TO_POINTER(root));
+	gdk_x11_display_error_trap_push(d);
+	XGrabButton(x, 3, AnyModifier, root, False, ButtonPressMask | ButtonReleaseMask, GrabModeSync, GrabModeAsync, None, None);
+	gdk_x11_display_error_trap_pop_ignored(d);
+}
 int main(int argc, char **argv) {
 	gtk_init(&argc, &argv);
 	gboolean over = argc > 1 && !strcmp(argv[1], "over");
@@ -198,9 +234,10 @@ int main(int argc, char **argv) {
 	gtk_window_set_focus_on_map(GTK_WINDOW(win), FALSE); gtk_window_set_resizable(GTK_WINDOW(win), FALSE); gtk_window_set_title(GTK_WINDOW(win), "kiosk-status");
 	gtk_container_add(GTK_CONTAINER(win), area); g_signal_connect(area, "draw", G_CALLBACK(on_draw), NULL);
 	g_signal_connect(gdk_screen_get_default(), "size-changed", G_CALLBACK(place), NULL); g_signal_connect(gdk_screen_get_default(), "monitors-changed", G_CALLBACK(place), NULL);
+	gtk_widget_add_events(win, GDK_VISIBILITY_NOTIFY_MASK); g_signal_connect(win, "visibility-notify-event", G_CALLBACK(on_visibility), NULL);
 	tick(NULL);
 	/* クリックは下のブラウザに通す */
 	cairo_region_t *none = cairo_region_create(); gtk_widget_input_shape_combine_region(win, none); cairo_region_destroy(none);
-	gtk_widget_show_all(win);
+	gtk_widget_show_all(win); grab_right();
 	g_timeout_add_seconds(1, tick, NULL); gtk_main(); return 0;
 }
