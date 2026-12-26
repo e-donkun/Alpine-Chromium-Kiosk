@@ -52,8 +52,8 @@ ver=$(chroot "$R" /usr/lib/chromium/chromium --version 2>/dev/null | grep -o '[0
   rm -f usr/lib/fcitx5/lib{ibusfrontend,kimpanel,notifications,notificationitem,testfrontend,testim,testui,virtualkeyboard,wayland,waylandim,spell,emoji,unicode,quickphrase,imselector,clipboard}.so usr/lib/chromium/{ui_test.pak,chromium-launcher.sh}
   find . -name '*.a' -delete; rm -f etc/udev/rules.d/*persistent-net* lib/udev/rules.d/*net-name-slot* usr/lib/udev/rules.d/*net-name-slot*
 )
-cp -r "$A/overlay/." "$R/"; mkdir -p "$R/opt/kiosk/assets"; cp -r "$A/." "$R/opt/kiosk/assets/"; cp "$A"/{kiosk-settings,splash-fb,splash-x} "$R/usr/bin/"; cp "$A/kiosk.conf" "$R/opt/kiosk/default.conf"
-chmod 755 "$R"/usr/bin/{kiosk-settings,splash-fb,splash-x} "$R"/opt/kiosk/{boot,session,user-session,setup,net,apply,info,save-conf,wifi-scan,parse-scan,update,install,mark-good}
+cp -r "$A/overlay/." "$R/"; mkdir -p "$R/opt/kiosk/assets"; cp -r "$A/." "$R/opt/kiosk/assets/"; cp "$A"/{kiosk-settings,kiosk-status,splash-fb,splash-x} "$R/usr/bin/"; cp "$A/kiosk.conf" "$R/opt/kiosk/default.conf"
+chmod 755 "$R"/usr/bin/{kiosk-settings,kiosk-status,splash-fb,splash-x} "$R"/opt/kiosk/{boot,session,user-session,setup,net,apply,info,save-conf,wifi-scan,parse-scan,update,install,mark-good}
 echo "Chromium $ver" > "$R/opt/kiosk/browser.version"; echo "Alpine Linux $(cat "$R/etc/alpine-release")" > "$R/opt/kiosk/os.version"
 echo "$ID" > "$R/opt/kiosk/id"; echo "$REL" > "$R/opt/kiosk/rel"; PKGLIST=$R/opt/kiosk/packages; cp "$W/packages" "$PKGLIST"
 echo 'kiosk:x:1100:1100:kiosk:/home/kiosk:/bin/sh' >> "$R/etc/passwd"; echo 'kiosk:!:19000:0:99999:7:::' >> "$R/etc/shadow"; echo 'kiosk:x:1100:' >> "$R/etc/group"
@@ -65,7 +65,9 @@ mkdir -p "$D"/usr/{lib,share}
 if [[ -n $OLD ]]; then
   ( cd "$OLD"; tar cf - usr/share/fonts/noto usr/lib/mozc usr/lib/fcitx5/fcitx5-mozc.so usr/share/fcitx5/{addon,inputmethod}/mozc.conf ) | tar xf - -C "$D"
 else
-  apk "$W/mozc" -X "$M/edge/testing" add --no-scripts fcitx5-mozc font-noto-cjk font-noto-emoji
+  apk "$W/mozc" -X "$M/edge/testing" add --no-scripts fcitx5-mozc font-noto-cjk font-noto-emoji font-noto font-noto-symbols font-noto-math
+  # 日本語フォントにない記号 (✎ ✱ など) と外国の通貨記号を補う分だけを残す。ないと「□に×」になる
+  find "$W/mozc/usr/share/fonts/noto" -type f \( -name 'NotoSerif*.ttf' -o -name 'NotoSansMono-*.ttf' -o -name 'NotoSans-*Italic.ttf' -o -name 'NotoSansSymbols-*.ttf' ! -name '*-Regular.ttf' ! -name '*-Bold.ttf' \) -delete
   ( cd "$W/mozc"; tar cf - usr/share/fonts/noto usr/lib/mozc/mozc_server usr/lib/fcitx5/fcitx5-mozc.so usr/share/fcitx5/{addon,inputmethod}/mozc.conf ) | tar xf - -C "$D"
   rm -f "$D"/usr/share/fonts/noto/NotoSerifCJK-*.ttc; cp "$A/serif.otf" "$D/usr/share/fonts/noto/NotoSerifJP-Regular.otf"; rm -rf "$W/mozc"
 fi
