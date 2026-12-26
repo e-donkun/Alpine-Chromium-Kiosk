@@ -263,7 +263,7 @@ static GtkWidget *pin_page(void) {
 }
 
 /* ---- 設定フォーム ---- */
-static GtkWidget *f_mode, *f_allow, *f_idle, *f_off, *f_kb, *f_static, *f_ip, *f_gw, *f_dns,
+static GtkWidget *f_mode, *f_bar, *f_allow, *f_idle, *f_off, *f_kb, *f_static, *f_ip, *f_gw, *f_dns,
 	*f_wifi, *f_ssid, *f_pass, *f_scan, *f_scanmsg, *f_proxy, *f_save;
 static int row;
 static void add(GtkWidget *g, const char *name, GtkWidget *w, const char *hint) {
@@ -360,7 +360,7 @@ static const char *collect(gboolean *net) {
 	g_snprintf(idle, 8, "%d", gtk_spin_button_get_value_as_int(GTK_SPIN_BUTTON(f_idle)));
 	g_snprintf(off, 8, "%d", gtk_spin_button_get_value_as_int(GTK_SPIN_BUTTON(f_off)));
 	struct { const char *k, *v; gboolean net; } kv[] = {
-		{ "URL", url }, { "MODE", gtk_combo_box_get_active_id(GTK_COMBO_BOX(f_mode)) }, { "ALLOW_SITES", allow },
+		{ "URL", url }, { "MODE", gtk_combo_box_get_active_id(GTK_COMBO_BOX(f_mode)) }, { "ALLOW_SITES", allow }, { "STATUS_BAR", gtk_combo_box_get_active_id(GTK_COMBO_BOX(f_bar)) },
 		{ "IDLE_RESET_MIN", idle }, { "SCREEN_OFF_MIN", off }, { "KEYBOARD", gtk_combo_box_get_active_id(GTK_COMBO_BOX(f_kb)) },
 		{ "PROXY", proxy }, { "AUTO_UPDATE", gtk_combo_box_get_active_id(GTK_COMBO_BOX(f_upd)) }, { "WIFI_SSID", ssid, 1 }, { "WIFI_PASS", pass, 1 }, { "IP", ip, 1 }, { "GATEWAY", gw, 1 }, { "DNS", dns, 1 } };
 	for (guint i = 0; i < G_N_ELEMENTS(kv); i++) {
@@ -467,6 +467,7 @@ static GtkWidget *form_page(void) {
 	g = page(nb, "表示");
 	add(g, "最初に開くページ", f_url = entry("URL", "https://example.jp/"), NULL);
 	add(g, "画面の形", f_mode = combo("MODE", "browser", (const char *const[]){ "browser", "アドレスバーとタブを表示する", "kiosk", "全画面でページだけを表示する", NULL }), NULL);
+	add(g, "右上の状態表示", f_bar = combo("STATUS_BAR", "auto", (const char *const[]){ "auto", "タブがあるときだけ表示する", "yes", "常に表示する", "no", "表示しない", NULL }), "ネットワーク、電源、時計を表示します。");
 	add(g, "許可するサイト", f_allow = entry("ALLOW_SITES", "example.jp wikipedia.org"), "空欄なら制限なし。書いた場合は、最初のページとそのサイトだけ開けます(空白区切り)。");
 	add(g, "ブラウザの再起動(分)", f_idle = spin("IDLE_RESET_MIN", "10"), "操作がないままこの時間がたつたびに、閲覧データを消して最初のページを開き直します。0 で無効。");
 	add(g, "画面を消す(分)", f_off = spin("SCREEN_OFF_MIN", "0"), "操作がないままこの時間がたつと画面を消します。0 で消しません。");

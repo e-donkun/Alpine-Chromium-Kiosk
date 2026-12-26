@@ -7,6 +7,7 @@ export GTK_IM_MODULE=fcitx XMODIFIERS=@im=fcitx QT_IM_MODULE=fcitx
 export GDK_BACKEND=x11 NO_AT_BRIDGE=1
 cd $HOME
 openbox --config-file /opt/kiosk/openbox.xml &
+[ -n "$KIOSK_STATUS" ] && (while :; do kiosk-status "$KIOSK_STATUS"; sleep 5; done) >/dev/null 2>&1 &
 pulseaudio --daemonize=yes --exit-idle-time=-1 --log-level=error
 fcitx5 -d --disable=wayland,waylandim,notifications,notificationitem,dbusmenu,kimpanel >/dev/null 2>&1
 [ "$KIOSK_MODE" = kiosk ] && opt=--kiosk || opt=--start-maximized

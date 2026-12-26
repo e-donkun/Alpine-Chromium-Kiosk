@@ -75,8 +75,16 @@ if [ "$off" -gt 0 ]; then xset dpms $((off*60)) $((off*60)) $((off*60)); else xs
 n=0; while ! has_net && [ $n -lt 200 ]; do n=$((n+1)); usleep 100000; done
 net=1; has_net || net=0
 
+# 右上の状態表示。auto はタブの行があるときだけ出し、全画面モードではページに重なるので出さない
+mode=$(conf MODE browser) bar=
+case $(conf STATUS_BAR auto) in
+	no) ;;
+	yes) [ "$mode" = kiosk ] && bar=over || bar=dock ;;
+	*) [ "$mode" = kiosk ] || bar=dock ;;
+esac
+
 log "セッション開始"
-KIOSK_URL=$(conf URL about:blank) KIOSK_MODE=$(conf MODE browser) \
+KIOSK_URL=$(conf URL about:blank) KIOSK_MODE=$mode KIOSK_STATUS=$bar \
 	su kiosk -s /bin/sh -c 'exec dbus-run-session -- /opt/kiosk/user-session' > /var/log/kiosk-session.log 2>&1 &
 spid=$!
 
