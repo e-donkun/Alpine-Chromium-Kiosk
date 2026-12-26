@@ -21,7 +21,7 @@ D=$W/dev; [[ -f $D/usr/include/gtk-3.0/gtk/gtk.h ]] || { mkdir -p "$D"; apk --ro
 [[ -f $D/usr/lib/libpng.a ]] || apk --root "$D" add libpng-static zlib-static linux-headers
 cp src/*.c "$D/tmp/"
 chroot "$D" /bin/sh -c 'cd /tmp && gcc -O2 -s -Wall -D_FORTIFY_SOURCE=2 -fstack-protector-strong -o kiosk-settings kiosk-settings.c $(pkg-config --cflags --libs gtk+-3.0) &&
-  gcc -O2 -s -Wall -D_FORTIFY_SOURCE=2 -fstack-protector-strong -o kiosk-status kiosk-status.c $(pkg-config --cflags --libs gtk+-3.0) -lm &&
+  gcc -O2 -s -Wall -D_FORTIFY_SOURCE=2 -fstack-protector-strong -o kiosk-status kiosk-status.c $(pkg-config --cflags --libs gtk+-3.0) -lX11 -lm &&
   gcc -O2 -s -static -o splash-fb splash.c -lpng -lz -lm && gcc -O2 -s -DUSE_X -o splash-x splash.c -lpng -lX11'
 rm -rf "$ASSETS"; mkdir -p "$ASSETS"; cp -r make/. overlay "$ASSETS/"; cp "$D"/tmp/{kiosk-settings,kiosk-status,splash-fb,splash-x} "$W/serif.otf" config/kiosk.conf "$ASSETS/"
 X=$W/usb; rm -rf "$X"; mkdir -p "$X"/{EFI/BOOT,loader/entries,certs}
