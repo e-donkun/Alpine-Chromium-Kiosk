@@ -1,0 +1,69 @@
+# 配布用の zip と部品のソースを作り、リリースの「下書き」に付ける。公開は人が行う。
+# GitHub の Actions →「リリースの下書きを作る」→ Run workflow で動かす
+name: リリースの下書きを作る
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 版の名前 (例 20270101)。空なら今日の日付
+        required: false
+permissions:
+  contents: write
+concurrency: release
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v6
+      - name: 版の名前を決める
+        env:
+          INPUT: ${{ inputs.version }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          id=${INPUT:-$(TZ=Asia/Tokyo date +%Y%m%d)}
+          [[ $id =~ ^[0-9]{8}(-[0-9]+)?$ ]] || { echo "::error::版の名前は 20270101 か 20270101-2 の形にしてください"; exit 1; }
+          # 下書きも含めて、同じ名前のリリースがあれば止める (上書きしない)
+          tags=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].tag_name')
+          ! grep -qx "v$id" <<< "$tags" || { echo "::error::v$id のリリースはもうあります。別の名前を指定してください"; exit 1; }
+          echo "ID=$id" >> "$GITHUB_ENV"
+      - name: 必要なコマンドを入れる
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q curl gpgv xz-utils squashfs-tools zstd kmod cpio pax-utils python3 lzip
+          df -h / /mnt
+      - name: 作る
+        run: sudo env ID="$ID" SOURCES=1 WORK="$RUNNER_TEMP/work" OUT="$RUNNER_TEMP/out" ./build.sh
+      - name: 確かめる
+        run: |
+          cd "$RUNNER_TEMP/out"; sudo chown -R "$USER" .
+          mv sources/sources-*.tar .
+          for f in *; do [[ ! -f $f ]] || (( $(stat -c %s "$f") < 2147483648 )) || { echo "::error::$f が 2GiB を超えています"; exit 1; }; done
+          mkdir t; unzip -q alpine-kiosk.zip -d t
+          ( cd "t/kiosk/$ID"; sha256sum -c sha256 )
+          for f in EFI/BOOT/BOOTX64.EFI EFI/BOOT/grubx64.efi kiosk.conf "loader/entries/kiosk-$ID.conf" licenses/{LICENSE,LICENSES,COMPONENTS}.txt はじめにお読みください.txt; do [[ -s t/$f ]] || { echo "::error::$f がありません"; exit 1; }; done
+          cp t/licenses/COMPONENTS.txt "$RUNNER_TEMP/components.txt"; rm -rf t sources
+          sha256sum alpine-kiosk.zip sources-*.tar > SHA256SUMS; cat SHA256SUMS
+      - name: 下書きを作る
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          c=$RUNNER_TEMP/components.txt
+          ver() { sed -n "s/^$1 //p" "$c"; }
+          cat > "$RUNNER_TEMP/notes.md" <<EOF
+          Alpine Linux $(ver alpine-release) / Chromium $(ver chromium) / カーネル $(ver debian-kernel)
+
+          ## 使い方
+          \`alpine-kiosk.zip\` の中身を、フォルダーごと全部、FAT32 の USB メモリか SSD のいちばん上にコピーして起動します。
+          詳しくは zip の中の「はじめにお読みください.txt」を見てください。
+
+          ## ファイル
+          - \`alpine-kiosk.zip\`: 本体。使うのはこれだけです
+          - \`sources-*.tar\`: GPL などの部品のソース。使うだけなら不要です
+          - \`SHA256SUMS\`: ファイルが壊れていないかを確かめる値
+
+          部品のライセンスは zip の \`licenses\` フォルダーにあります。
+          EOF
+          cd "$RUNNER_TEMP/out"
+          gh release create "v$ID" --repo "$GITHUB_REPOSITORY" --draft --target "$GITHUB_SHA" --title "v$ID" --notes-file "$RUNNER_TEMP/notes.md" alpine-kiosk.zip sources-*.tar SHA256SUMS
+          echo "下書き v$ID を作りました。[リリースの一覧](https://github.com/$GITHUB_REPOSITORY/releases) で内容を確かめ、実機で試してから公開してください。" >> "$GITHUB_STEP_SUMMARY"
