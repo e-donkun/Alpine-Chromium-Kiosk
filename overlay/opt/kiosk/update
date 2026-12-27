@@ -11,6 +11,7 @@ sum() { sha256sum "$1" | cut -c1-16; }
 ver() { sed -n "s/^$1 //p" "$2"; }
 
 run_update() (
+	[ ! -e /run/media-ro ] || { status "CD/DVD から起動しているため、自動更新できません"; exit 1; }
 	set -o pipefail
 	[ ! -e /run/in-ram ] && [ -d "$U/$(cat /run/bootver)" ] || { status "COPY_TO_RAM=yes のときは自動更新できません"; exit 1; }
 	exec 9> /run/update.lock; flock -n 9 || exit 1

@@ -1,0 +1,28 @@
+#!/bin/bash
+# 使い方: make-iso <ドライブの中身のフォルダー> <出力する ISO> <作業場所>
+# USB メモリに書き込んでも、CD/DVD (仮想マシンを含む) としても、UEFI で起動できる ISO を作る。
+# 中身は FAT32 の区画 1 つ。USB に書いたときは普通の区画として、CD では起動用の画像 (El Torito) として読まれる
+set -euo pipefail
+export LC_ALL=C.UTF-8 MTOOLS_SKIP_CHECK=1
+src=$1 out=$2 w=$3/iso; rm -rf "$w"; mkdir -p "$w/root"
+mb=$(( $(du -sm --apparent-size "$src" | cut -f1) + 64 ))   # 設定の保存などに使う空きを少し付ける
+truncate -s "${mb}M" "$w/fat.img"; mkfs.fat -F 32 -n KIOSK "$w/fat.img" > /dev/null
+mcopy -i "$w/fat.img" -s "$src"/* ::/
+cat > "$w/root/README.txt" <<'T'
+Alpine Chromium Kiosk
+
+この ISO は、ファイルをコピーしても起動しません。
+Rufus (「DD イメージ」を選ぶ) や balenaEtcher などで USB メモリに書き込むか、
+仮想マシンの CD/DVD に指定して起動してください。
+
+Do not copy the files. Write this ISO to a USB drive in "DD image" mode,
+or attach it to a UEFI virtual machine as a CD/DVD.
+
+https://github.com/e-donkun/alpine-chromium-kiosk
+T
+sed -i 's/$/\r/' "$w/root/README.txt"
+rm -f "$out"
+xorriso -as mkisofs -quiet -V ALPINE_KIOSK -r -J -o "$out" -partition_offset 16 \
+  -append_partition 2 C12A7328-F81F-11D2-BA4B-00A0C93EC93B "$w/fat.img" -appended_part_as_gpt \
+  -e --interval:appended_partition_2:all:: -no-emul-boot "$w/root"
+rm -rf "$w"

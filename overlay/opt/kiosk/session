@@ -53,6 +53,11 @@ if [ -n "$need" ]; then
 		10) /opt/kiosk/apply ;;
 		11|13) log "PC を再起動します"; reboot; sleep 60 ;;
 		12) poweroff; sleep 60 ;;
+		14)	# CD/DVD から起動中は、再起動すると設定が消えるので、ネットワークだけつなぎ直す
+			/opt/kiosk/apply; killall net udhcpc wpa_supplicant ntpd 2>/dev/null
+			for d in /sys/class/net/*; do [ -e $d/device ] && ifconfig ${d##*/} 0.0.0.0 down; done
+			# このスクリプトが終わると端末ごと片付けられるので、切り離して動かす
+			setsid /opt/kiosk/net < /dev/null > /dev/null 2>&1 & ;;
 	esac
 	# キーボード配列などを反映するため X から起動し直す
 	kill $xpid; wait $xpid 2>/dev/null

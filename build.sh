@@ -2,10 +2,11 @@
 # Alpine Linux のブラウザキオスクを作る。x86_64 の Linux 上で root で実行する。
 # 必要: curl gpgv tar xz squashfs-tools zstd kmod cpio pax-utils python3
 #   WORK=作業場所 OUT=出力先 ./build.sh
+#   ISO=1 を付けると、ISO イメージも作る (ほかに必要: xorriso mtools dosfstools)
 #   SOURCES=1 を付けると、GPL などの部品のソースも出力先に集める (リリースに添付する。約 2GB)
 set -euo pipefail
 cd "$(dirname "$0")"; here=$PWD
-for c in curl gpgv xz mksquashfs zstd modinfo depmod cpio scanelf python3; do command -v $c >/dev/null || { echo "コマンドがありません: $c" >&2; exit 1; }; done
+for c in curl gpgv xz mksquashfs zstd modinfo depmod cpio scanelf python3 ${ISO:+xorriso mcopy mkfs.fat}; do command -v $c >/dev/null || { echo "コマンドがありません: $c" >&2; exit 1; }; done
 export W=${WORK:-$here/work}; Z=${OUT:-$here/dist}; mkdir -p "$W/cache" "$Z"; W=$(cd "$W" && pwd); Z=$(cd "$Z" && pwd)
 exec 8> "$W/lock"; flock -n 8 || { echo "この作業場所では別のビルドが動いています" >&2; exit 1; }
 export REL=${REL:-v3.25} CACHE=$W/cache APK=$W/apk.static ASSETS=$W/assets ID=${ID:-$(date +%Y%m%d)}; M=${MIRROR:-https://dl-cdn.alpinelinux.org/alpine}
@@ -46,4 +47,5 @@ crlf config/kiosk.conf "$X/kiosk.conf"; crlf config/certs-readme.txt "$X/certs/r
 z=$Z/alpine-kiosk.zip; rm -f "$z"; ( cd "$X"; python3 -I -c 'import zipfile, pathlib, sys
 with zipfile.ZipFile(sys.argv[1], "w", zipfile.ZIP_DEFLATED, compresslevel=1) as z:
     for f in sorted(pathlib.Path(".").rglob("*")): f.is_file() and z.write(f, f.as_posix())' "$z" ); ( cd "$Z"; sha256sum alpine-kiosk.zip > SHA256SUMS )
+if [[ -n ${ISO:-} ]]; then make/make-iso "$X" "$Z/alpine-kiosk.iso" "$W"; ( cd "$Z"; sha256sum alpine-kiosk.iso >> SHA256SUMS ); fi
 echo "完成: $z"; du -b "$X"/kiosk/$ID/* "$z" | awk '{printf "%8.1f MB %s\n",$1/1e6,$2}'

@@ -1,4 +1,4 @@
-# 配布用の zip と部品のソースを作り、リリースの「下書き」に付ける。公開は人が行う。
+# 配布用の zip、ISO、部品のソースを作り、リリースの「下書き」に付ける。公開は人が行う。
 # GitHub の Actions →「リリースの下書きを作る」→ Run workflow で動かす
 name: リリースの下書きを作る
 on:
@@ -30,10 +30,10 @@ jobs:
       - name: 必要なコマンドを入れる
         run: |
           sudo apt-get update -q
-          sudo apt-get install -y -q curl gpgv xz-utils squashfs-tools zstd kmod cpio pax-utils python3 lzip
+          sudo apt-get install -y -q curl gpgv xz-utils squashfs-tools zstd kmod cpio pax-utils python3 lzip xorriso mtools dosfstools
           df -h / /mnt
       - name: 作る
-        run: sudo env ID="$ID" SOURCES=1 WORK="$RUNNER_TEMP/work" OUT="$RUNNER_TEMP/out" ./build.sh
+        run: sudo env ID="$ID" SOURCES=1 ISO=1 WORK="$RUNNER_TEMP/work" OUT="$RUNNER_TEMP/out" ./build.sh
       - name: 確かめる
         run: |
           cd "$RUNNER_TEMP/out"; sudo chown -R "$USER" .
@@ -43,7 +43,7 @@ jobs:
           ( cd "t/kiosk/$ID"; sha256sum -c sha256 )
           for f in EFI/BOOT/BOOTX64.EFI EFI/BOOT/grubx64.efi kiosk.conf "loader/entries/kiosk-$ID.conf" licenses/{LICENSE,LICENSES,COMPONENTS}.txt はじめにお読みください.txt; do [[ -s t/$f ]] || { echo "::error::$f がありません"; exit 1; }; done
           cp t/licenses/COMPONENTS.txt "$RUNNER_TEMP/components.txt"; rm -rf t sources
-          sha256sum alpine-kiosk.zip sources-*.tar > SHA256SUMS; cat SHA256SUMS
+          sha256sum alpine-kiosk.zip alpine-kiosk.iso sources-*.tar > SHA256SUMS; cat SHA256SUMS
       - name: 下書きを作る
         env:
           GH_TOKEN: ${{ github.token }}
@@ -55,15 +55,18 @@ jobs:
 
           ## 使い方
           \`alpine-kiosk.zip\` の中身を、フォルダーごと全部、FAT32 の USB メモリか SSD のいちばん上にコピーして起動します。
+          ISO は、Rufus (「DD イメージ」を選ぶ) や balenaEtcher などで USB メモリに書き込むか、UEFI の仮想マシンの CD/DVD に指定します。
+          ISO から直接起動している間は自動更新されません。使い続けるときは内蔵ディスクにインストールしてください。
           詳しくは zip の中の「はじめにお読みください.txt」を見てください。
 
           ## ファイル
-          - \`alpine-kiosk.zip\`: 本体。使うのはこれだけです
+          - \`alpine-kiosk.zip\`: 本体。USB メモリや SSD で使い続けるときは、こちらを使います
+          - \`alpine-kiosk.iso\`: 中身は同じです。仮想マシンで試すときや、USB メモリに書き込んで SSD にインストールするときに使います
           - \`sources-*.tar\`: GPL などの部品のソース。使うだけなら不要です
           - \`SHA256SUMS\`: ファイルが壊れていないかを確かめる値
 
           部品のライセンスは zip の \`licenses\` フォルダーにあります。
           EOF
           cd "$RUNNER_TEMP/out"
-          gh release create "v$ID" --repo "$GITHUB_REPOSITORY" --draft --target "$GITHUB_SHA" --title "v$ID" --notes-file "$RUNNER_TEMP/notes.md" alpine-kiosk.zip sources-*.tar SHA256SUMS
+          gh release create "v$ID" --repo "$GITHUB_REPOSITORY" --draft --target "$GITHUB_SHA" --title "v$ID" --notes-file "$RUNNER_TEMP/notes.md" alpine-kiosk.zip alpine-kiosk.iso sources-*.tar SHA256SUMS
           echo "下書き v$ID を作りました。[リリースの一覧](https://github.com/$GITHUB_REPOSITORY/releases) で内容を確かめ、実機で試してから公開してください。" >> "$GITHUB_STEP_SUMMARY"
