@@ -39,6 +39,11 @@ do)
 	[ ! -f $src/splash.png ] || cp $src/splash.png /run/target/
 	[ ! -d $src/licenses ] || cp -r $src/licenses /run/target/
 	[ ! -f $src/pin.dat ] || cp $src/pin.dat /run/target/
+	# CD/DVD から起動したときは、設定がドライブに保存されていないので、動作中の設定を写す
+	if [ -e /run/media-ro ]; then
+		sed 's/$/\r/' $CONF > /run/target/kiosk.conf || fail "設定を書けません"
+		[ ! -f /etc/kiosk/pin ] || cp /etc/kiosk/pin /run/target/pin.dat
+	fi
 	/run/sfs/system/opt/kiosk/assets/write-entries /run/target "$v" || fail "起動の設定を書けません"
 	sync; umount /run/target && mount -t vfat -o ro,umask=077 $part /run/target || fail "書き込みを終えられません"
 	echo "書き込んだ内容を確かめています"

@@ -1,6 +1,6 @@
 /* キオスク設定アプリ (GTK3)。root で、ブラウザが動いていない間だけ起動される。
  * 終了コード: 0 = 変更なし / 10 = 保存 (ブラウザだけ開き直す) / 11 = 保存 (PC を再起動)
- *             12 = 電源を切る / 13 = PC を再起動
+ *             12 = 電源を切る / 13 = PC を再起動 / 14 = 保存 (CD/DVD から起動中。ネットワークをつなぎ直す)
  *   kiosk-settings              GUI
  *   kiosk-settings --check-pin  コンソールで PIN を確認 (0 = 一致) */
 #include <gtk/gtk.h>
@@ -389,6 +389,10 @@ static void on_save(GtkButton *b, gpointer d) {
 		return;
 	}
 	g_free(backup);
+	if (access("/run/media-ro", F_OK) == 0) {
+		show_msg(GTK_MESSAGE_INFO, "CD/DVD (ISO) から起動しているため、この設定は電源を切ると消えます。\n残すには、設定画面の「端末」から内蔵ディスクにインストールしてください。");
+		quit(reboot ? 14 : 10); return;
+	}
 	if (reboot) show_msg(GTK_MESSAGE_INFO, "保存しました。設定を反映するため PC を再起動します。");
 	quit(reboot ? 11 : 10);
 }
