@@ -37,6 +37,7 @@ do)
 	mkdir -p /run/target/kiosk /run/target/loader/entries
 	cp -r $src/EFI $src/certs $src/kiosk.conf /run/target/ && cp $src/loader/loader.conf /run/target/loader/ && cp -r "$src/kiosk/$v" /run/target/kiosk/ || fail "コピーの途中でエラーになりました"
 	[ ! -f $src/splash.png ] || cp $src/splash.png /run/target/
+	[ ! -d $src/licenses ] || cp -r $src/licenses /run/target/
 	[ ! -f $src/pin.dat ] || cp $src/pin.dat /run/target/
 	/run/sfs/system/opt/kiosk/assets/write-entries /run/target "$v" || fail "起動の設定を書けません"
 	sync; umount /run/target && mount -t vfat -o ro,umask=077 $part /run/target || fail "書き込みを終えられません"

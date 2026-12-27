@@ -1,0 +1,856 @@
+この配布物に入っている部品の一覧 (名前、版、ライセンス、配布元)
+各部品のライセンス文は、配布用の zip の licenses/LICENSES.txt にあります。
+Chromium の中で使われている部品の表示は、ブラウザで chrome://credits を開くと見られます。
+
+alpine-baselayout 3.8.0-r0
+    GPL-2.0-only
+    https://gitlab.alpinelinux.org/alpine/aports/-/tree/master/main/alpine-baselayout
+alpine-baselayout-data 3.8.0-r0
+    GPL-2.0-only
+    https://gitlab.alpinelinux.org/alpine/aports/-/tree/master/main/alpine-baselayout
+alpine-keys 2.6-r0
+    MIT
+    https://alpinelinux.org
+alpine-release 3.25.1-r0
+    MIT
+    https://alpinelinux.org
+alsa-lib 1.2.16.1-r0
+    LGPL-2.1-or-later
+    https://alsa-project.org/
+alsa-plugins-pulse 1.2.12-r3
+    GPL-2.0-or-later LGPL-2.1-or-later
+    https://alsa-project.org/
+aom-libs 3.15.3-r0
+    BSD-2-Clause AND custom
+    https://aomedia.org/
+apk-tools 3.0.15-r0
+    GPL-2.0-only
+    https://gitlab.alpinelinux.org/alpine/apk-tools
+at-spi2-core 2.62.2-r0
+    LGPL-2.1-or-later
+    https://www.freedesktop.org/wiki/Accessibility/AT-SPI2/
+at-spi2-core-libs 2.62.2-r0
+    LGPL-2.1-or-later
+    https://www.freedesktop.org/wiki/Accessibility/AT-SPI2/
+avahi-libs 0.9_rc5-r1
+    LGPL-2.1-or-later
+    https://www.avahi.org/
+bash 5.3.9-r2
+    GPL-3.0-or-later
+    https://www.gnu.org/software/bash/bash.html
+brotli-libs 1.2.1-r0
+    MIT
+    https://github.com/google/brotli
+bubblewrap 0.13.1-r1
+    LGPL-2.1-or-later
+    https://github.com/containers/bubblewrap
+busybox 1.38.0-r13
+    GPL-2.0-only
+    https://busybox.net/
+c-ares 1.34.9-r0
+    MIT
+    https://c-ares.org/
+ca-certificates 20261020-r0
+    MPL-2.0 AND MIT
+    https://www.mozilla.org/en-US/about/governance/policies/security-group/certs/
+ca-certificates-bundle 20261020-r0
+    MPL-2.0 AND MIT
+    https://www.mozilla.org/en-US/about/governance/policies/security-group/certs/
+cairo 1.18.4-r1
+    LGPL-2.1-or-later OR MPL-1.1
+    https://cairographics.org/
+cairo-gobject 1.18.4-r1
+    LGPL-2.1-or-later OR MPL-1.1
+    https://cairographics.org/
+chromium 159.0.8154.58-r0
+    BSD-3-Clause
+    https://www.chromium.org/Home
+chromium-angle 159.0.8154.58-r0
+    BSD-3-Clause
+    https://www.chromium.org/Home
+chromium-common 159.0.8154.58-r0
+    BSD-3-Clause
+    https://www.chromium.org/Home
+chromium-lang 159.0.8154.58-r0
+    BSD-3-Clause
+    https://www.chromium.org/Home
+cjson 1.7.19-r1
+    MIT
+    https://github.com/DaveGamble/cJSON
+cpio 2.15-r0
+    GPL-3.0-or-later
+    https://www.gnu.org/software/cpio
+crc32c 1.1.2-r3
+    BSD-3-Clause
+    https://github.com/google/crc32c
+cups-libs 2.4.21-r0
+    Apache-2.0
+    https://github.com/OpenPrinting/cups/
+curl 8.24.0-r0
+    curl
+    https://curl.se/
+dbus 1.16.6-r0
+    AFL-2.1 OR GPL-2.0-or-later
+    https://www.freedesktop.org/Software/dbus
+dbus-daemon-launch-helper 1.16.6-r0
+    AFL-2.1 OR GPL-2.0-or-later
+    https://www.freedesktop.org/Software/dbus
+dbus-libs 1.16.6-r0
+    AFL-2.1 OR GPL-2.0-or-later
+    https://www.freedesktop.org/Software/dbus
+debian-kernel 7.3.8-1~bpo13+1
+    GPL-2.0-only
+    https://www.kernel.org/
+directfb 1.7.7-r8
+    LGPL-2.0-or-later
+    https://github.com/deniskropp/DirectFB
+dosfstools 4.2-r2
+    GPL-3.0-or-later
+    https://github.com/dosfstools/dosfstools
+double-conversion 3.4.0-r0
+    BSD-3-Clause
+    https://github.com/google/double-conversion
+e2fsprogs 1.47.4-r0
+    GPL-2.0-or-later AND LGPL-2.0-or-later AND BSD-3-Clause AND MIT
+    https://e2fsprogs.sourceforge.net/
+e2fsprogs-libs 1.47.4-r0
+    GPL-2.0-or-later AND LGPL-2.0-or-later AND BSD-3-Clause AND MIT
+    https://e2fsprogs.sourceforge.net/
+efibootmgr 18-r2
+    GPL-2.0-or-later
+    https://github.com/rhboot/efibootmgr
+efivar-libs 39-r1
+    LGPL-2.1-only
+    https://github.com/rhboot/efivar
+encodings 1.1.0-r0
+    Public Domain
+    https://xorg.freedesktop.org/
+eudev 3.2.15-r1
+    GPL-2.0-or-later
+    https://github.com/eudev-project/eudev
+eudev-libs 3.2.15-r1
+    GPL-2.0-or-later
+    https://github.com/eudev-project/eudev
+fcitx5 5.1.23-r0
+    LGPL-2.1-or-later
+    https://github.com/fcitx/fcitx5
+fcitx5-gtk 5.1.7-r0
+    LGPL-2.1-or-later
+    https://github.com/fcitx/fcitx5-gtk/
+fcitx5-gtk3 5.1.7-r0
+    LGPL-2.1-or-later
+    https://github.com/fcitx/fcitx5-gtk/
+fcitx5-mozc 3.35.6354.102.20261214-r0
+    BSD-3-Clause AND Apache-2.0 AND LGPL-2.0-or-later AND Unicode-DFS-2015 AND NAIST-2003
+    https://github.com/fcitx/mozc
+ffmpeg-libavcodec 9.1-r0
+    GPL-2.0-or-later AND LGPL-2.1-or-later
+    https://ffmpeg.org/
+ffmpeg-libavformat 9.1-r0
+    GPL-2.0-or-later AND LGPL-2.1-or-later
+    https://ffmpeg.org/
+ffmpeg-libavutil 9.1-r0
+    GPL-2.0-or-later AND LGPL-2.1-or-later
+    https://ffmpeg.org/
+ffmpeg-libswresample 9.1-r0
+    GPL-2.0-or-later AND LGPL-2.1-or-later
+    https://ffmpeg.org/
+fftw-single-libs 3.3.11-r0
+    GPL-2.0-or-later
+    http://www.fftw.org/
+font-alias 1.0.6-r0
+    custom
+    https://xorg.freedesktop.org/
+font-cursor-misc 1.0.4-r1
+    Public Domain
+    https://xorg.freedesktop.org/
+font-misc-misc 1.1.3-r1
+    Public Domain
+    https://xorg.freedesktop.org/
+font-noto 2026.12.01-r0
+    OFL-1.1
+    https://github.com/notofonts/notofonts.github.io
+font-noto-cjk 0_git20220127-r1
+    OFL-1.1
+    https://github.com/notofonts/noto-fonts
+font-noto-emoji 2.051-r0
+    OFL-1.1
+    https://github.com/googlefonts/noto-emoji
+font-noto-math 2026.12.01-r0
+    OFL-1.1
+    https://github.com/notofonts/notofonts.github.io
+font-noto-symbols 2026.12.01-r0
+    OFL-1.1
+    https://github.com/notofonts/notofonts.github.io
+fontconfig 2.18.4-r0
+    MIT
+    https://www.freedesktop.org/wiki/Software/fontconfig
+freetype 2.14.3-r0
+    FTL OR GPL-2.0-or-later
+    https://www.freetype.org/
+fribidi 1.0.18-r1
+    LGPL-2.1-or-later
+    https://github.com/fribidi/fribidi
+gdk-pixbuf 2.44.8-r0
+    LGPL-2.1-or-later
+    https://gitlab.gnome.org/GNOME/gdk-pixbuf
+glib 2.90.2-r0
+    LGPL-2.1-or-later
+    https://developer.gnome.org/glib/
+glycin-image-rs 2.2.6-r0
+    MPL-2.0 OR LGPL-2.0-or-later
+    https://gitlab.gnome.org/GNOME/glycin
+glycin-svg 2.2.6-r0
+    MPL-2.0 OR LGPL-2.0-or-later
+    https://gitlab.gnome.org/GNOME/glycin
+gmp 6.3.0-r4
+    LGPL-3.0-or-later OR GPL-2.0-or-later
+    https://gmplib.org/
+gnutls 3.8.14-r0
+    LGPL-2.1-or-later
+    https://www.gnutls.org/
+gpgv 2.5.22-r0
+    GPL-3.0-or-later
+    https://www.gnupg.org/
+graphite2 1.3.15-r0
+    LGPL-2.1-or-later OR MPL-1.1
+    https://graphite.sil.org/
+gst-plugins-base 1.28.9-r0
+    GPL-2.0-or-later AND LGPL-2.0-or-later
+    https://gstreamer.freedesktop.org
+gtk+3.0 3.24.52-r0
+    LGPL-2.1-or-later
+    https://www.gtk.org/
+gtk4.0 4.24.2-r0
+    LGPL-2.1-or-later
+    https://www.gtk.org/
+harfbuzz 15.1.0-r0
+    MIT
+    https://harfbuzz.github.io/
+harfbuzz-subset 15.1.0-r0
+    MIT
+    https://harfbuzz.github.io/
+hicolor-icon-theme 0.18-r0
+    GPL-2.0-or-later
+    https://www.freedesktop.org/wiki/Software/icon-theme/
+imlib2 1.12.6-r0
+    Imlib2
+    https://sourceforge.net/projects/enlightenment/
+intel-gmmlib 22.10.1-r0
+    MIT
+    https://github.com/intel/gmmlib/
+intel-media-driver 26.2.4-r0
+    BSD-3-Clause AND MIT
+    https://github.com/intel/media-driver
+iw 6.17-r0
+    ISC
+    https://wireless.docs.kernel.org/en/latest/en/users/documentation/iw.html
+kmod 34.4-r0
+    GPL-2.0-or-later
+    http://git.kernel.org/?p=utils/kernel/kmod/kmod.git;a=summary
+kmod-libs 34.4-r0
+    LGPL-2.1-or-later
+    http://git.kernel.org/?p=utils/kernel/kmod/kmod.git;a=summary
+lame-libs 3.100-r5
+    LGPL-2.0-or-later
+    https://lame.sourceforge.net/
+lcms2 2.19.1-r0
+    MIT
+    https://www.littlecms.com
+libSvtAv1Enc 4.3.1-r0
+    BSD-3-Clause-Clear
+    https://github.com/AOMediaCodec/SVT-AV1
+libapk 3.0.15-r0
+    GPL-2.0-only
+    https://gitlab.alpinelinux.org/alpine/apk-tools
+libassuan 3.0.2-r0
+    LGPL-2.1-or-later
+    https://www.gnupg.org/software/libassuan/index.html
+libasyncns 0.8-r5
+    LGPL-2.0-or-later
+    https://0pointer.de/lennart/projects/libasyncns/
+libatk-1.0 2.62.2-r0
+    LGPL-2.1-or-later
+    https://www.freedesktop.org/wiki/Accessibility/AT-SPI2/
+libatk-bridge-2.0 2.62.2-r0
+    LGPL-2.1-or-later
+    https://www.freedesktop.org/wiki/Accessibility/AT-SPI2/
+libblkid 2.42.4-r3
+    LGPL-2.1-or-later
+    https://git.kernel.org/cgit/utils/util-linux/util-linux.git
+libbluray 1.5.0-r0
+    LGPL-2.1-or-later
+    https://www.videolan.org/developers/libbluray.html
+libbsd 0.12.2-r0
+    BSD-3-Clause
+    https://libbsd.freedesktop.org/
+libbz2 1.0.8-r6
+    bzip2-1.0.6
+    https://sourceware.org/bzip2/
+libcap2 2.78-r1
+    BSD-3-Clause OR GPL-2.0-only
+    https://sites.google.com/site/fullycapable/
+libcom_err 1.47.4-r0
+    GPL-2.0-or-later AND LGPL-2.0-or-later AND BSD-3-Clause AND MIT
+    https://e2fsprogs.sourceforge.net/
+libcrypto3 3.5.10-r0
+    Apache-2.0
+    https://www.openssl.org/
+libcurl 8.24.0-r0
+    curl
+    https://curl.se/
+libdav1d 1.5.5-r0
+    BSD-2-Clause
+    https://code.videolan.org/videolan/dav1d
+libdrm 2.4.134-r0
+    MIT
+    https://gitlab.freedesktop.org/mesa/drm
+libeconf 0.8.8-r0
+    MIT
+    https://github.com/openSUSE/libeconf
+libelf 0.195-r0
+    GPL-3.0-or-later AND ( GPL-2.0-or-later OR LGPL-3.0-or-later )
+    https://sourceware.org/elfutils/
+libepoxy 1.5.10-r1
+    MIT
+    https://github.com/anholt/libepoxy
+libevdev 1.13.6-r0
+    MIT
+    https://www.freedesktop.org/wiki/Software/libevdev
+libexpat 2.11.0-r0
+    MIT
+    https://libexpat.github.io/
+libfdisk 2.42.4-r3
+    LGPL-2.1-or-later
+    https://git.kernel.org/cgit/utils/util-linux/util-linux.git
+libffi 3.8.3-r0
+    MIT
+    https://sourceware.org/libffi/
+libflac 1.5.0-r0
+    BSD-3-Clause AND GPL-2.0-or-later
+    https://xiph.org/flac/
+libfontenc 1.1.10-r0
+    MIT
+    https://xorg.freedesktop.org/
+libgcc 15.2.0-r9
+    GPL-2.0-or-later AND LGPL-2.1-or-later
+    https://gcc.gnu.org
+libgcrypt 1.12.4-r0
+    LGPL-2.1-or-later AND GPL-2.0-or-later
+    https://www.gnupg.org/
+libglycin 2.2.6-r0
+    MPL-2.0 OR LGPL-2.0-or-later
+    https://gitlab.gnome.org/GNOME/glycin
+libgomp 15.2.0-r9
+    GPL-2.0-or-later AND LGPL-2.1-or-later
+    https://gcc.gnu.org
+libgpg-error 1.61-r0
+    GPL-2.0-or-later AND LGPL-2.1-or-later
+    https://www.gnupg.org/
+libheif 1.23.7-r0
+    LGPL-3.0-or-later
+    https://www.libde265.org/
+libhwy 1.4.0-r1
+    Apache-2.0
+    https://github.com/google/highway
+libice 1.1.2-r0
+    X11
+    https://xorg.freedesktop.org/
+libidn2 2.3.8-r0
+    GPL-2.0-or-later OR LGPL-3.0-or-later
+    https://www.gnu.org/software/libidn#libidn2
+libinput-libs 1.32.0-r0
+    MIT
+    https://www.freedesktop.org/wiki/Software/libinput
+libinput-udev 1.32.0-r0
+    MIT
+    https://www.freedesktop.org/wiki/Software/libinput
+libintl 1.0-r0
+    LGPL-2.1-or-later
+    https://www.gnu.org/software/gettext/gettext.html
+libjpeg-turbo 3.1.3-r0
+    BSD-3-Clause AND IJG AND Zlib
+    https://libjpeg-turbo.org/
+libjxl 0.12.0-r1
+    Apache-2.0
+    https://jpeg.org/jpegxl/
+libltdl 2.6.2-r1
+    LGPL-2.0-or-later AND GPL-2.0-or-later
+    https://www.gnu.org/software/libtool/
+libmd 1.3.0-r0
+    BSD-3-Clause AND BSD-2-Clause AND ISC AND Beerware AND Public Domain
+    https://www.hadrons.org/software/libmd/
+libmount 2.42.4-r3
+    LGPL-2.1-or-later
+    https://git.kernel.org/cgit/utils/util-linux/util-linux.git
+libncursesw 6.6_p20261114-r0
+    X11
+    https://invisible-island.net/ncurses/
+libnl3 3.12.0-r0
+    LGPL-2.1-or-later
+    http://www.infradead.org/~tgr/libnl/
+libogg 1.3.6-r0
+    BSD-3-Clause
+    https://xiph.org/ogg/
+libopenmpt 0.8.10-r0
+    BSD-3-Clause
+    https://lib.openmpt.org/libopenmpt/
+libpciaccess 0.19-r0
+    X11
+    https://xorg.freedesktop.org/
+libpng 1.6.59-r0
+    Libpng
+    http://www.libpng.org
+libpsl 0.21.5-r3
+    MIT
+    https://rockdaboot.github.io/libpsl
+libpulse 17.0-r10
+    LGPL-2.1-or-later
+    https://www.freedesktop.org/wiki/Software/PulseAudio/
+librist 0.2.15-r0
+    BSD-2-Clause
+    https://www.rist.tv/
+librsvg 2.63.4-r0
+    LGPL-2.1-or-later
+    https://gitlab.gnome.org/GNOME/librsvg
+libseccomp 2.6.2-r0
+    LGPL-2.1-or-later
+    https://github.com/seccomp/libseccomp
+libsharpyuv 1.6.0-r0
+    BSD-3-Clause
+    https://developers.google.com/speed/webp
+libsm 1.2.6-r0
+    MIT
+    https://xorg.freedesktop.org/
+libsmartcols 2.42.4-r3
+    LGPL-2.1-or-later
+    https://git.kernel.org/cgit/utils/util-linux/util-linux.git
+libsndfile 1.2.2-r3
+    LGPL-2.1-or-later
+    https://libsndfile.github.io/libsndfile/
+libsodium 1.0.22-r0
+    ISC
+    https://github.com/jedisct1/libsodium
+libsrt 1.5.5-r0
+    MPL-2.0
+    https://www.srtalliance.org/
+libssh 0.12.2-r0
+    LGPL-2.1-or-later BSD-2-Clause
+    https://www.libssh.org/
+libssl3 3.5.10-r0
+    Apache-2.0
+    https://www.openssl.org/
+libstdc++ 15.2.0-r9
+    GPL-2.0-or-later AND LGPL-2.1-or-later
+    https://gcc.gnu.org
+libtasn1 4.21.0-r1
+    LGPL-2.1-or-later
+    https://www.gnu.org/software/gnutls/
+libtheora 1.2.0-r1
+    BSD-3-Clause
+    https://www.xiph.org
+libudfread 1.2.0-r1
+    LGPL-2.1-or-later
+    https://code.videolan.org/videolan/libudfread
+libunistring 1.4.2-r0
+    GPL-2.0-or-later OR LGPL-3.0-or-later
+    https://www.gnu.org/software/libunistring/
+libuuid 2.42.4-r3
+    BSD-3-Clause
+    https://git.kernel.org/cgit/utils/util-linux/util-linux.git
+libuv 1.52.1-r0
+    MIT
+    https://libuv.org/
+libva 2.24.1-r0
+    MIT
+    https://01.org/linuxmedia
+libva-intel-driver 2.4.1-r2
+    MIT
+    https://www.freedesktop.org/wiki/Software/vaapi
+libvdpau 1.5-r4
+    MIT
+    https://gitlab.freedesktop.org/vdpau/libvdpau
+libvorbis 1.3.7-r2
+    BSD-3-Clause
+    https://xiph.org/vorbis
+libvpl 2.17.0-r0
+    MIT
+    https://github.com/intel/libvpl
+libvpx 1.17.0-r0
+    BSD-3-Clause
+    https://www.webmproject.org/
+libwebp 1.6.0-r0
+    BSD-3-Clause
+    https://developers.google.com/speed/webp
+libwebpdemux 1.6.0-r0
+    BSD-3-Clause
+    https://developers.google.com/speed/webp
+libwebpmux 1.6.0-r0
+    BSD-3-Clause
+    https://developers.google.com/speed/webp
+libx11 1.8.14-r0
+    X11
+    https://xorg.freedesktop.org/
+libxau 1.0.12-r0
+    MIT
+    https://xorg.freedesktop.org/
+libxcb 1.17.0-r2
+    MIT
+    https://xcb.freedesktop.org/
+libxcomposite 0.4.7-r0
+    MIT
+    https://xorg.freedesktop.org/
+libxcursor 1.2.3-r0
+    MIT
+    https://xorg.freedesktop.org/
+libxcvt 0.1.3-r0
+    custom
+    https://gitlab.freedesktop.org/xorg/lib/libxcvt
+libxdamage 1.1.7-r0
+    MIT
+    https://xorg.freedesktop.org/
+libxdmcp 1.1.5-r1
+    MIT
+    https://xorg.freedesktop.org/
+libxext 1.3.7-r0
+    MIT
+    https://xorg.freedesktop.org/
+libxfixes 6.0.2-r0
+    MIT
+    https://xorg.freedesktop.org/
+libxfont2 2.0.10-r0
+    MIT
+    https://www.x.org
+libxft 2.3.9-r0
+    MIT
+    https://xorg.freedesktop.org/
+libxi 1.8.4-r0
+    MIT AND X11
+    https://www.x.org
+libxinerama 1.1.6-r0
+    MIT
+    https://xorg.freedesktop.org/
+libxkbcommon 1.13.2-r0
+    MIT AND MIT-open-group AND HPND AND HPND-sell-variant AND LicenseRef-digital-equipment-corporation
+    https://xkbcommon.org/
+libxkbcommon-x11 1.13.2-r0
+    MIT AND MIT-open-group AND HPND AND HPND-sell-variant AND LicenseRef-digital-equipment-corporation
+    https://xkbcommon.org/
+libxkbfile 1.2.0-r0
+    MIT
+    https://xorg.freedesktop.org/
+libxml2 2.13.9-r5
+    MIT
+    https://gitlab.gnome.org/GNOME/libxml2
+libxmu 1.3.1-r0
+    MIT
+    https://xorg.freedesktop.org/
+libxrandr 1.5.5-r0
+    MIT
+    https://xorg.freedesktop.org/
+libxrender 0.9.13-r0
+    MIT
+    https://xorg.freedesktop.org/
+libxscrnsaver 1.2.5-r0
+    MIT
+    https://cgit.freedesktop.org/xorg/lib/libXScrnSaver/
+libxshmfence 1.3.3-r0
+    MIT
+    https://www.x.org/
+libxslt 1.1.43-r4
+    X11
+    http://xmlsoft.org/XSLT/
+libxtst 1.2.6-r0
+    MIT
+    https://wiki.freedesktop.org/xorg/
+libxxf86vm 1.1.7-r0
+    MIT
+    https://xorg.freedesktop.org/
+libzmq 4.3.5-r2
+    MPL-2.0
+    https://zeromq.org/
+linux-firmware-amdgpu 20261124-r0
+    custom (licenses/linux-firmware)
+    https://kernel.org/
+linux-firmware-ath10k 20261124-r0
+    custom (licenses/linux-firmware)
+    https://kernel.org/
+linux-firmware-ath11k 20261124-r0
+    custom (licenses/linux-firmware)
+    https://kernel.org/
+linux-firmware-ath12k 20261124-r0
+    custom (licenses/linux-firmware)
+    https://kernel.org/
+linux-firmware-ath9k_htc 20261124-r0
+    custom (licenses/linux-firmware)
+    https://kernel.org/
+linux-firmware-brcm 20261124-r0
+    custom (licenses/linux-firmware)
+    https://kernel.org/
+linux-firmware-i915 20261124-r0
+    custom (licenses/linux-firmware)
+    https://kernel.org/
+linux-firmware-intel 20261124-r0
+    custom (licenses/linux-firmware)
+    https://kernel.org/
+linux-firmware-libertas 20261124-r0
+    custom (licenses/linux-firmware)
+    https://kernel.org/
+linux-firmware-mediatek 20261124-r0
+    custom (licenses/linux-firmware)
+    https://kernel.org/
+linux-firmware-mrvl 20261124-r0
+    custom (licenses/linux-firmware)
+    https://kernel.org/
+linux-firmware-nvidia 20261124-r0
+    custom (licenses/linux-firmware)
+    https://kernel.org/
+linux-firmware-other 20261124-r0
+    custom (licenses/linux-firmware)
+    https://kernel.org/
+linux-firmware-radeon 20261124-r0
+    custom (licenses/linux-firmware)
+    https://kernel.org/
+linux-firmware-rtl_nic 20261124-r0
+    custom (licenses/linux-firmware)
+    https://kernel.org/
+linux-firmware-rtlwifi 20261124-r0
+    custom (licenses/linux-firmware)
+    https://kernel.org/
+linux-firmware-rtw88 20261124-r0
+    custom (licenses/linux-firmware)
+    https://kernel.org/
+linux-firmware-rtw89 20261124-r0
+    custom (licenses/linux-firmware)
+    https://kernel.org/
+linux-firmware-tigon 20261124-r0
+    custom (licenses/linux-firmware)
+    https://kernel.org/
+linux-firmware-xe 20261124-r0
+    custom (licenses/linux-firmware)
+    https://kernel.org/
+llvm23-libs 23.1.6-r0
+    Apache-2.0
+    https://llvm.org/
+lz4-libs 1.10.0-r1
+    BSD-2-Clause AND GPL-2.0-or-later
+    https://github.com/lz4/lz4
+lzo 2.10-r5
+    GPL-2.0-or-later
+    https://www.oberhumer.com/opensource/lzo
+mbedtls3 3.6.8-r0
+    Apache-2.0 OR GPL-2.0-or-later
+    https://www.trustedfirmware.org/projects/mbed-tls/
+mesa 26.3.2-r0
+    MIT AND SGI-B-2.0 AND BSL-1.0
+    https://www.mesa3d.org
+mesa-dri-gallium 26.3.2-r0
+    MIT AND SGI-B-2.0 AND BSL-1.0
+    https://www.mesa3d.org
+mesa-egl 26.3.2-r0
+    MIT AND SGI-B-2.0 AND BSL-1.0
+    https://www.mesa3d.org
+mesa-gbm 26.3.2-r0
+    MIT AND SGI-B-2.0 AND BSL-1.0
+    https://www.mesa3d.org
+mesa-gl 26.3.2-r0
+    MIT AND SGI-B-2.0 AND BSL-1.0
+    https://www.mesa3d.org
+mesa-gles 26.3.2-r0
+    MIT AND SGI-B-2.0 AND BSL-1.0
+    https://www.mesa3d.org
+minizip 1.4-r0
+    Zlib
+    https://zlib.net/
+mpg123-libs 1.33.7-r0
+    LGPL-2.1-only
+    https://www.mpg123.org/
+mtdev 1.1.7-r0
+    MIT
+    http://bitmath.org/code/mtdev/
+musl 1.2.6-r7
+    MIT
+    https://musl.libc.org/
+ncurses-terminfo-base 6.6_p20261114-r0
+    X11
+    https://invisible-island.net/ncurses/
+nettle 3.10.2-r0
+    GPL-2.0-or-later OR LGPL-3.0-or-later
+    https://www.lysator.liu.se/~nisse/nettle/
+nghttp2-libs 1.71.0-r0
+    MIT
+    https://nghttp2.org
+noto-serif-jp 2.003
+    OFL-1.1
+    https://github.com/notofonts/noto-cjk
+npth 1.8-r0
+    LGPL-2.0-or-later
+    https://gnupg.org/related_software/npth/
+nspr 4.38.2-r0
+    MPL-2.0
+    https://www.mozilla.org/projects/nspr/
+nss 3.134-r0
+    MPL-2.0
+    https://developer.mozilla.org/docs/Mozilla/Projects/NSS
+openbox 3.6.1-r8
+    GPL-2.0-or-later
+    http://openbox.org
+openbox-libs 3.6.1-r8
+    GPL-2.0-or-later
+    http://openbox.org
+openh264 2.6.0-r0
+    BSD-2-Clause
+    https://github.com/cisco/openh264
+openssl 3.5.10-r0
+    Apache-2.0
+    https://www.openssl.org/
+opus 1.6.1-r0
+    BSD-3-Clause
+    https://www.opus-codec.org/
+orc 0.4.42-r1
+    BSD-2-Clause
+    https://gstreamer.freedesktop.org/modules/orc.html
+p11-kit 0.26.2-r1
+    BSD-3-Clause
+    https://p11-glue.freedesktop.org/
+pango 1.58.2-r0
+    LGPL-2.1-or-later
+    https://www.pango.org/
+pcre2 10.49-r0
+    BSD-3-Clause
+    https://pcre.org/
+pcsc-lite-libs 2.5.2-r0
+    BSD-3-Clause AND BSD-2-Clause AND ISC
+    https://pcsclite.apdu.fr/
+pipewire-libs 1.6.12-r2
+    MIT AND LGPL-2.1-or-later
+    https://pipewire.org/
+pixman 0.46.4-r0
+    MIT
+    https://gitlab.freedesktop.org/pixman
+pulseaudio 17.0-r10
+    LGPL-2.1-or-later
+    https://www.freedesktop.org/wiki/Software/PulseAudio/
+pulseaudio-alsa 17.0-r10
+    LGPL-2.1-or-later
+    https://www.freedesktop.org/wiki/Software/PulseAudio/
+rav1e-libs 0.8.1-r0
+    BSD-2-Clause custom
+    https://github.com/xiph/rav1e
+readline 8.3.3-r1
+    GPL-3.0-or-later
+    https://tiswww.cwru.edu/php/chet/readline/rltop.html
+scanelf 1.3.11-r0
+    GPL-2.0-only
+    https://wiki.gentoo.org/wiki/Hardened/PaX_Utilities
+sfdisk 2.42.4-r3
+    GPL-1.0-or-later
+    https://git.kernel.org/cgit/utils/util-linux/util-linux.git
+shared-mime-info 2.4-r7
+    GPL-2.0-or-later
+    https://www.freedesktop.org/Software/shared-mime-info
+soxr 0.1.3-r7
+    LGPL-2.1-or-later
+    https://sourceforge.net/projects/soxr/
+speexdsp 1.2.1-r2
+    BSD-3-Clause
+    https://www.speex.org/
+spirv-tools 1.4.357.0-r0
+    Apache-2.0
+    https://github.com/KhronosGroup/SPIRV-Tools
+sqlite-libs 3.54.1-r1
+    blessing
+    https://www.sqlite.org/
+squashfs-tools 4.7.5-r0
+    GPL-2.0-or-later
+    https://github.com/plougher/squashfs-tools
+startup-notification 0.12-r8
+    LGPL-2.0-or-later
+    https://www.freedesktop.org/wiki/Software/startup-notification
+tdb-libs 1.4.15-r1
+    LGPL-3.0-or-later
+    https://tdb.samba.org/
+tslib 1.24-r0
+    LGPL-2.0-or-later
+    https://github.com/libts/tslib
+tzdata 2026f-r0
+    Public-Domain
+    https://www.iana.org/time-zones
+util-macros 1.20.2-r0
+    MIT
+    https://xorg.freedesktop.org
+wayland-libs-client 1.26.0-r0
+    MIT
+    https://wayland.freedesktop.org
+wayland-libs-cursor 1.26.0-r0
+    MIT
+    https://wayland.freedesktop.org
+wayland-libs-egl 1.26.0-r0
+    MIT
+    https://wayland.freedesktop.org
+webrtc-audio-processing-1 1.3-r5
+    custom
+    https://www.freedesktop.org/software/pulseaudio/webrtc-audio-processing/
+wireless-regdb 2025.10.07-r0
+    ISC
+    https://wireless.wiki.kernel.org/en/developers/regulatory/wireless-regdb
+wpa_supplicant 2.12.2-r0
+    BSD-3-Clause
+    https://w1.fi/wpa_supplicant/
+xauth 1.1.5-r0
+    custom
+    https://xorg.freedesktop.org/
+xcb-imdkit 1.0.9-r1
+    LGPL-2.1-only
+    https://github.com/fcitx/xcb-imdkit
+xcb-util 0.4.1-r3
+    MIT
+    https://xcb.freedesktop.org/
+xcb-util-keysyms 0.4.1-r0
+    MIT
+    https://xcb.freedesktop.org/
+xcb-util-wm 0.4.2-r0
+    MIT
+    https://xcb.freedesktop.org/
+xf86-input-libinput 1.5.0-r0
+    MIT
+    https://xorg.freedesktop.org
+xf86-video-fbdev 0.5.0-r6
+    MIT
+    https://www.x.org
+xkbcomp 1.5.0-r0
+    MIT
+    https://xorg.freedesktop.org
+xkeyboard-config 2.49-r0
+    MIT
+    https://gitlab.freedesktop.org/xkeyboard-config/xkeyboard-config
+xorg-server 21.1.26-r0
+    MIT
+    https://www.x.org/wiki
+xorg-server-common 21.1.26-r0
+    MIT
+    https://www.x.org/wiki
+xprintidle 0.3.0-r0
+    GPL-2.0-only
+    https://github.com/g0hl1n/xprintidle
+xset 1.2.5-r1
+    MIT
+    https://xorg.freedesktop.org/
+xvidcore 1.3.7-r2
+    GPL-2.0-or-later
+    https://www.xvid.com/
+xz 5.8.5-r0
+    GPL-2.0-or-later AND 0BSD AND Public-Domain AND LGPL-2.1-or-later
+    https://tukaani.org/xz/
+xz-libs 5.8.5-r0
+    GPL-2.0-or-later AND 0BSD AND Public-Domain AND LGPL-2.1-or-later
+    https://tukaani.org/xz/
+zlib 1.4-r0
+    Zlib
+    https://zlib.net/
+zstd 1.6.0-r1
+    BSD-3-Clause OR GPL-2.0-or-later
+    https://facebook.github.io/zstd/
+zstd-libs 1.6.0-r1
+    BSD-3-Clause OR GPL-2.0-or-later
+    https://facebook.github.io/zstd/

@@ -33,6 +33,7 @@ use_kernel "$nkv"
 
 echo "パッケージを取得しています"
 apk "$R" add $PKGS
+cp "$R"/lib/apk/db/installed "$W/db.root"
 # --- 使わない物を取り除く ---
 cp "$R/bin/busybox.static" "$W/busybox.static"
 ver=$(chroot "$R" /usr/lib/chromium/chromium --version 2>/dev/null | grep -o '[0-9][0-9.]*' | head -1); [[ -n $ver ]]
@@ -66,13 +67,27 @@ if [[ -n $OLD ]]; then
   ( cd "$OLD"; tar cf - usr/share/fonts/noto usr/lib/mozc usr/lib/fcitx5/fcitx5-mozc.so usr/share/fcitx5/{addon,inputmethod}/mozc.conf ) | tar xf - -C "$D"
 else
   apk "$W/mozc" -X "$M/edge/testing" add --no-scripts fcitx5-mozc font-noto-cjk font-noto-emoji font-noto font-noto-symbols font-noto-math
+  cp "$W/mozc/lib/apk/db/installed" "$W/db.base"
   # 日本語フォントにない記号 (✎ ✱ など) と外国の通貨記号を補う分だけを残す。ないと「□に×」になる
   find "$W/mozc/usr/share/fonts/noto" -type f \( -name 'NotoSerif*.ttf' -o -name 'NotoSansMono-*.ttf' -o -name 'NotoSans-*Italic.ttf' -o -name 'NotoSansSymbols-*.ttf' ! -name '*-Regular.ttf' ! -name '*-Bold.ttf' \) -delete
   ( cd "$W/mozc"; tar cf - usr/share/fonts/noto usr/lib/mozc/mozc_server usr/lib/fcitx5/fcitx5-mozc.so usr/share/fcitx5/{addon,inputmethod}/mozc.conf ) | tar xf - -C "$D"
   rm -f "$D"/usr/share/fonts/noto/NotoSerifCJK-*.ttc; cp "$A/serif.otf" "$D/usr/share/fonts/noto/NotoSerifJP-Regular.otf"; rm -rf "$W/mozc"
 fi
+# 使わないのに入ってしまう DVD と x264/x265 のライブラリを、中身のない代わりに置き換える。
+# 更新で部品の版が変わり、代わりが合わないときは元のまま使う (ブラウザが起動できることを優先する)
+rm -rf "$W/real"; mkdir -p "$W/real"
+for f in "$A"/stubs/*; do n=${f##*/}; [[ -e $R/usr/lib/$n ]] || continue
+  t=$(readlink "$R/usr/lib/$n" || echo "$n"); mv "$R/usr/lib/$t" "$W/real/"; cp "$f" "$R/usr/lib/$t"; chmod 755 "$R/usr/lib/$t"; done
+if ! chroot "$R" /usr/lib/chromium/chromium --version >/dev/null 2>&1; then
+  [[ -n $OLD ]] || { echo "代わりのライブラリが合いません" >&2; exit 1; }
+  cp -a "$W"/real/. "$R/usr/lib/"
+fi
 "$A/prune-libs" "$R" "$D"
 ls "$R"/usr/lib/libicu* >/dev/null 2>&1 || rm -rf "$R/usr/share/icu"
+# 部品の一覧 (ライセンスの表示に使う)。base は、作り直さない部分があるので前の一覧を引き継ぐ
+export ASSETS W; "$A/components" system "$W/db.root" "$R" > "$W/components"
+if [[ -n $OLD ]]; then grep '^base' "$OLD/opt/kiosk/components" 2>/dev/null | grep -v $'\tdebian-kernel\t' >> "$W/components" || :
+else "$A/components" base "$W/db.base" "$D" >> "$W/components"; printf 'base\tnoto-serif-jp\t2.003\tOFL-1.1\t-\t-\thttps://github.com/notofonts/noto-cjk\n' >> "$W/components"; fi
 chroot "$R" /usr/bin/gtk-query-immodules-3.0 --update-cache 2>/dev/null || :
 # 作った物が最低限動くことを確かめる
 chroot "$R" /usr/lib/chromium/chromium --version >/dev/null; [[ -e $R/usr/lib/libgtk-3.so.0 && -x $R/usr/libexec/Xorg && -x $R/usr/bin/openbox ]]
@@ -126,7 +141,11 @@ else
     cp -a "$OLD/lib/firmware" "$D/lib/"
   else
     apk "$F" add --no-scripts $(printf 'linux-firmware-%s ' $FW)
-    "$A/pick-firmware" "$D/lib/firmware" "$km" "$F/lib/firmware"; rm -rf "$F"
+    "$A/pick-firmware" "$D/lib/firmware" "$km" "$F/lib/firmware"
+    ( cd "$D"; find lib/firmware -type f ) | awk -F/ 'NR==FNR{k[$0]=1;next} /^P:/{p=substr($0,3)} /^F:/{d=substr($0,3)} /^R:/{f=d "/" substr($0,3); sub(/\.zst$/,"",f); if (f in k) print p}' - "$F/lib/apk/db/installed" | sort -u > "$W/tmp/fw"
+    sed -i '/^base\tlinux-firmware/d' "$W/components"
+    awk -v OFS='\t' 'NR==FNR{k[$0]=1;next} /^P:/{p=substr($0,3)} /^V:/{v=substr($0,3)} /^c:/{c=substr($0,3)} /^$/{if (p in k) print "base",p,v,"custom (licenses/linux-firmware)","linux-firmware",c,"https://kernel.org/"}' "$W/tmp/fw" "$F/lib/apk/db/installed" >> "$W/components"
+    rm -rf "$F"
   fi
   # 起動の最初に読む小さな部品
   mkdir -p "$I/bin" "$I/lib/modules/$kv" "$I/dev" "$I/proc" "$I/sys" "$I/run"
@@ -137,10 +156,13 @@ else
   for m in usb-storage vfat squashfs overlay nvme ahci xhci-pci; do find "$I" -name "$m.ko" | grep -q . || grep -q "/$m\.ko" "$km/modules.builtin" || { echo "initrd に $m がありません" >&2; exit 1; }; done
   cp "$km"/modules.{order,builtin,builtin.modinfo} "$I/lib/modules/$kv/"; depmod -b "$I" "$kv"
   ( cd "$I"; find . | cpio -o -H newc -R 0:0 --quiet ) | zstd -19 -q > "$OUT/initrd"
+  rm -rf "$W/doc"; mkdir -p "$W/doc"; cp "$K"/usr/share/doc/linux-image-[0-9]*/copyright "$W/doc/linux" 2>/dev/null || :
   rm -rf "$K" "$I"
 fi
 
 echo "ファイルにまとめています"
+printf 'base\tdebian-kernel\t%s\tGPL-2.0-only\t-\t-\thttps://www.kernel.org/\n' "$(kver "$W/packages")" >> "$W/components"
+sort -u "$W/components" > "$R/opt/kiosk/components"
 mkdir -p "$B/usr/lib"; mv "$R/usr/lib/chromium" "$B/usr/lib/"
 mksquashfs "$B" "$OUT/browser.sfs" "${SQ[@]}"; rm -rf "$B"
 mksquashfs "$R" "$OUT/system.sfs" "${SQ[@]}"; rm -rf "$R"
