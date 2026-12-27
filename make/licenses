@@ -1,0 +1,192 @@
+#!/usr/bin/env python3
+"""配布物に入っている部品のライセンス文を集める。GPL などの部品のソースを集めることもできる。
+  licenses <部品の一覧> <出力先> <作業場所> [--sources <ソースの出力先>]
+部品の一覧は make/components が作る。Alpine の部品は、使った版を作ったときの手順書 (aports のコミット) から元のソースをたどり、
+SHA-512 を確かめたうえで、中の LICENSE や COPYING を取り出す。chroot <作業場所>/dev で手順書を読むので root で実行する。"""
+import sys, os, re, io, json, tarfile, zipfile, hashlib, subprocess, shutil, collections, urllib.parse
+from concurrent.futures import ThreadPoolExecutor
+APORTS = 'https://raw.githubusercontent.com/alpinelinux/aports'
+DIST = 'https://distfiles.alpinelinux.org/distfiles'
+DEBIAN = ('https://deb.debian.org/debian/pool/main', 'https://deb.debian.org/debian-security/pool/updates/main', 'https://snapshot.debian.org/archive/debian/%s/pool/main')
+NAME = re.compile(r'(^|/)(LICEN[CS]ES?|COPYING|COPYRIGHTS?|NOTICE|PATENTS|LEGAL|UNLICENSE|OFL|FTL|GPLv?[23]|LGPL)([-_. ][^/]*)?$|(^|/)LICEN[CS]ES?/[^/]+$|(^|/)COPYING\d?\.[^/]+$', re.I)
+SKIP = re.compile(r'\.(c|h|cc|cpp|py|pl|js|rs|go|in|am|html?|xml|json|png|svg|dict|sh|cmake|po|java|toml)$', re.I)
+HUGE = 400 << 20          # これより大きいソースは、ライセンス文を別の場所から取る
+COPYLEFT = re.compile(r'GPL|MPL|AFL|chromium', re.I)
+
+comp, out, work = sys.argv[1:4]
+src = sys.argv[5] if len(sys.argv) > 5 and sys.argv[4] == '--sources' else None
+cache = f'{work}/srccache'; os.makedirs(cache, exist_ok=True)
+
+def fetch(url, path=None, ok404=False):
+    p = path or f'{cache}/{hashlib.sha1(url.encode()).hexdigest()}'
+    if not os.path.exists(p):
+        t = f'{p}.{os.getpid()}.part'
+        r = subprocess.run(['curl', '-fsSL', '--retry', '3', '--connect-timeout', '20', '-o', t, '-w', '%{http_code}', url], capture_output=True, text=True)
+        if r.returncode:
+            if os.path.exists(t): os.remove(t)
+            if ok404: return None
+            raise RuntimeError(f'取得できません: {url} ({r.stdout} {r.stderr.strip()})')
+        os.rename(t, p)
+    return p
+def size(url):
+    r = subprocess.run(['curl', '-fsSIL', '--retry', '3', url], capture_output=True, text=True).stdout
+    m = re.findall(r'(?im)^content-length: (\d+)', r); return int(m[-1]) if m else None
+def sha512(p):
+    h = hashlib.sha512()
+    with open(p, 'rb') as f:
+        for b in iter(lambda: f.read(1 << 20), b''): h.update(b)
+    return h.hexdigest()
+
+def aport(origin, commit):
+    """手順書を読み、(ディレクトリ, [(ファイル名, URL か None)], {ファイル名: sha512}) を返す"""
+    for repo in ('main', 'community', 'testing'):
+        base = f'{APORTS}/{commit}/{repo}/{origin}'
+        p = fetch(f'{base}/APKBUILD', ok404=True)
+        if p: break
+    else: raise RuntimeError(f'手順書がありません: {origin} {commit}')
+    d = f'tmp/aport.{origin}'; os.makedirs(f'{work}/dev/{d}', exist_ok=True); shutil.copy(p, f'{work}/dev/{d}/APKBUILD')
+    # 手順書はシェルスクリプトなので、隔離した環境のシェルに読ませる
+    r = subprocess.run(['chroot', f'{work}/dev', '/bin/sh', '-c', f'cd /{d}; export CARCH=x86_64 CBUILD=x86_64-alpine-linux-musl CHOST=x86_64-alpine-linux-musl CTARGET=x86_64-alpine-linux-musl srcdir=/{d}/src startdir=/{d}; . ./APKBUILD >/dev/null 2>&1; for s in $source; do echo "S $s"; done; echo "$sha512sums" | sed "s/^[[:space:]]*/H /"'], capture_output=True, text=True)
+    shutil.rmtree(f'{work}/dev/{d}')
+    files, sums = [], {}
+    for l in r.stdout.splitlines():
+        if l.startswith('S '):
+            s = l[2:]
+            if '::' in s: n, u = s.split('::', 1)
+            else: n, u = os.path.basename(urllib.parse.urlparse(s).path) if '://' in s else s, s if '://' in s else None
+            files.append((n, u))
+        elif l.startswith('H ') and len(l.split()) == 3: sums[l.split()[2]] = l.split()[1]
+    if not files and not re.search(r'(?m)^source=""|^source=$', open(p).read()) and 'source=' in open(p).read(): raise RuntimeError(f'手順書を読めません: {origin}')
+    return base, files, sums
+
+def distfile(name, url, sums, edge=False):
+    p = f'{cache}/{name}'
+    if not os.path.exists(p):
+        for u in [f'{DIST}/{v}/{urllib.parse.quote(name)}' for v in (('edge', os.environ['REL']) if edge else (os.environ['REL'], 'edge'))] + [url]:
+            if fetch(u, p, ok404=True): break
+        else: raise RuntimeError(f'ソースを取得できません: {name}')
+    if name in sums and sha512(p) != sums[name]:
+        os.remove(p); raise RuntimeError(f'ソースが壊れています: {name}')
+    return p
+
+def texts(path):
+    """アーカイブの中のライセンス文 (浅い場所にある物だけ)"""
+    res = []
+    def add(n, read):
+        n = re.sub(r'^\./', '', n)
+        if n.count('/') <= 3 and NAME.search(n) and not SKIP.search(n) and not re.search(r'(^|/)(tests?|examples?|third_party|contrib)/', n): res.append((n.split('/', 1)[-1], read()))
+    try:
+        if zipfile.is_zipfile(path):
+            z = zipfile.ZipFile(path)
+            for i in z.infolist():
+                if not i.is_dir() and i.file_size < 1 << 20: add(i.filename, lambda: z.read(i))
+        else:
+            if path.endswith(('.zst', '.lz')):
+                f = subprocess.Popen(['zstd' if path.endswith('.zst') else 'lzip', '-dc', path], stdout=subprocess.PIPE).stdout; t = tarfile.open(fileobj=f, mode='r|')
+            else: t = tarfile.open(path, 'r|*')
+            for m in t:
+                if m.isfile() and m.size < 1 << 20: add(m.name, lambda: t.extractfile(m).read())
+    except (tarfile.TarError, OSError, EOFError): pass
+    return res
+
+def dec(b):
+    for e in ('utf-8', 'latin-1'):
+        try: return b.decode(e).replace('\r\n', '\n').strip()
+        except UnicodeDecodeError: pass
+
+rows = [l.rstrip('\n').split('\t') for l in open(comp)]
+group = collections.defaultdict(list)                     # (元のパッケージ, コミット) → 部品
+for layer, name, ver, lic, origin, commit, url in rows: group[(origin, commit)].append((name, ver, lic, url, layer))
+errors, keep = [], collections.defaultdict(list)          # keep: ソースとして配る物
+
+def one(item):
+    (origin, commit), pk = item; found = []
+    if commit == '-': return item, found
+    memo = f'{cache}/lic-{origin}-{commit}.json'; want = src and any(COPYLEFT.search(p[2] + p[0]) for p in pk)
+    if os.path.exists(memo) and not want: return item, json.load(open(memo))
+    try:
+        base, files, sums = aport(origin, commit)
+        for n, u in files:
+            if u is None:
+                p = fetch(f'{base}/{n}', ok404=True)
+                if p and NAME.search(n): found.append((n, dec(open(p, 'rb').read())))
+                if p and want: keep[origin].append((n, p))
+                continue
+            if not want and not os.path.exists(f'{cache}/{n}'):
+                s = size(f'{DIST}/{os.environ["REL"]}/{urllib.parse.quote(n)}')
+                if s and s > HUGE and origin != 'linux-firmware': continue
+            p = distfile(n, u, sums, any(x[4] == 'base' for x in pk) and origin != 'linux-firmware')
+            if want: keep[origin].append((n, p))
+            if origin != 'chromium': found += [(a, dec(b)) for a, b in texts(p)]
+        if want: keep[origin].append(('APKBUILD', fetch(f'{base}/APKBUILD')))
+        if origin == 'chromium':
+            v = pk[0][1].rsplit('-r', 1)[0]
+            found.append(('LICENSE', dec(open(fetch(f'https://raw.githubusercontent.com/chromium/chromium/{v}/LICENSE'), 'rb').read())))
+        json.dump(found, open(memo, 'w'))
+    except Exception as e: errors.append(f'{origin}: {e}')
+    return item, found
+
+with ThreadPoolExecutor(8) as ex: done = list(ex.map(one, sorted(group.items())))
+os.makedirs(out, exist_ok=True)
+body, seen, none = [], {}, []
+def section(title, items):
+    body.append('=' * 78 + f'\n{title}\n' + '=' * 78 + '\n')
+    for n, t in items:
+        h = hashlib.sha1(re.sub(r'\s+', ' ', t).encode()).hexdigest()
+        if h in seen: body.append(f'--- {n}: 「{seen[h]}」と同じ文面です\n'); continue
+        seen[h] = f'{title.splitlines()[0]} / {n}'; body.append(f'--- {n}\n\n{t}\n')
+    body.append('')
+for ((origin, commit), pk), found in done:
+    if commit == '-': continue
+    lics = sorted({p[2] for p in pk}); section(f'{origin} {pk[0][1]}\n{", ".join(lics)}\n{pk[0][3]}', found)
+    if not found: none.append((origin, lics, pk[0][3]))
+extra = [('Linux カーネル (Debian)', f'{work}/doc/linux')] + [(f'{n} (Debian)', f'{work}/efi.d/usr/share/doc/{n}/copyright') for n in ('shim-signed', 'systemd-boot-efi-amd64-signed')]
+for t, p in extra:
+    if os.path.exists(p): section(t, [('copyright', dec(open(p, 'rb').read()))])
+    else: errors.append(f'{t}: ライセンス文がありません ({p})')
+ofl = next((t for (k, _), f in done for n, t in f if 'SIL OPEN FONT LICENSE' in t.upper()), None)
+if ofl: section('Noto Serif JP 2.003\nOFL-1.1\nhttps://github.com/notofonts/noto-cjk', [('LICENSE', ofl)])
+else: errors.append('OFL の本文がありません')
+# ソースにライセンス文が入っていない部品は、標準の文面を付ける
+ids = sorted({i for _, l, _ in none for x in l for i in re.findall(r'[A-Za-z0-9.+-]+', x) if i not in ('AND', 'OR', 'WITH', 'custom')})
+std = []
+for i in ids:
+    p = fetch(f'https://raw.githubusercontent.com/spdx/license-list-data/main/text/{i}.txt', ok404=True)
+    if p: std.append((i, dec(open(p, 'rb').read())))
+if std: section('標準の文面 (ソースにライセンスの文書が入っていない部品のため)', std)
+open(f'{out}/LICENSES.txt', 'w', encoding='utf-8').write('\n'.join(body))
+with open(f'{out}/COMPONENTS.txt', 'w', encoding='utf-8') as f:
+    f.write('この配布物に入っている部品の一覧 (名前、版、ライセンス、配布元)\n各部品のライセンス文は LICENSES.txt にあります。\nChromium の中で使われている部品の表示は、ブラウザで chrome://credits を開くと見られます。\n\n')
+    for l, n, v, lic, o, c, u in sorted(rows, key=lambda r: r[1]): f.write(f'{n} {v}\n    {lic}\n    {u}\n')
+print(f'部品 {len(rows)} 個、ライセンス文 {len(seen)} 種類。文書がソースにない部品: {", ".join(o for o, _, _ in none) or "なし"}')
+if src:
+    # Debian の部品のソース (.dsc に載っている物一式)
+    def deb(name, ver):
+        fn = f'{name}_{re.sub(r"^[0-9]+:", "", ver)}.dsc'; pool = f'{name[0]}/{name}'
+        for r in DEBIAN[:2]:
+            p = fetch(f'{r}/{pool}/{fn}', f'{cache}/{fn}', ok404=True)
+            if p: break
+        else: raise RuntimeError(f'Debian のソースがありません: {fn}')
+        t = open(p, encoding='utf-8').read(); keep['debian-' + name].append((fn, p))
+        for h, n in re.findall(r'(?m)^ ([0-9a-f]{64}) \d+ (\S+)$', t):
+            q = fetch(f'{r}/{pool}/{n}', f'{cache}/{n}'); d = hashlib.sha256(open(q, 'rb').read()).hexdigest()
+            if d != h: raise RuntimeError(f'壊れています: {n}')
+            keep['debian-' + name].append((n, q))
+    for n, v in (l.split() for l in open(f'{work}/debian-sources')):
+        try: deb(n, v)
+        except Exception as e: errors.append(str(e))
+    os.makedirs(src, exist_ok=True)
+    for f in os.listdir(src):
+        if re.fullmatch(r'sources-\d+\.tar', f): os.remove(f'{src}/{f}')
+    # GitHub のリリースは 1 ファイル 2GiB までなので分ける
+    n, used, t = 0, 1 << 60, None
+    for o in sorted(keep):
+        s = sum(os.path.getsize(p) for _, p in keep[o])
+        if used + s > 1900 << 20:
+            if t: t.close()
+            n += 1; used = 0; t = tarfile.open(f'{src}/sources-{n}.tar', 'w')
+        for a, p in keep[o]: t.add(p, f'{o}/{a}')
+        used += s
+    t.close(); print(f'ソース: {len(keep)} 個の部品、{n} 個のファイル')
+for e in errors: print('エラー:', e, file=sys.stderr)
+sys.exit(bool(errors))

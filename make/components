@@ -1,0 +1,14 @@
+#!/bin/bash
+# 使い方: components <層の名前> <apk の記録 (installed)> <ルート>... : 削った後も実際に残っている部品の一覧を出す
+# 出力 (タブ区切り): 層 名前 版 ライセンス 元のパッケージ aports のコミット URL
+set -euo pipefail
+layer=$1 db=$2; shift 2
+awk -v OFS='\t' '/^P:/{p=substr($0,3)} /^F:/{d=substr($0,3)} /^R:/{print p, d "/" substr($0,3)}' "$db" | while IFS=$'\t' read -r p f; do
+  [[ $p != "${last:-}" ]] || continue
+  # 中身が空の代わりの部品 (stubs) に置き換えた物は数えない
+  for r; do [[ -f $r/$f && ! -L $r/$f ]] || continue
+    case $f in */libdvd*|*/libx26*) for s in "$ASSETS"/stubs/*; do ! cmp -s "$s" "$r/$f" || continue 2; done ;; esac
+    echo "$p"; last=$p; break; done
+done | sort -u > "$W/tmp/kept"
+awk -F: -v OFS='\t' -v l="$layer" 'NR==FNR{k[$0]=1;next} function out(){ if (p in k) print l,p,v,(li?li:"-"),(o?o:p),(c?c:"-"),(u?u:"-"); p=v=li=o=c=u="" }
+  /^P:/{p=substr($0,3)} /^V:/{v=substr($0,3)} /^L:/{li=substr($0,3)} /^o:/{o=substr($0,3)} /^c:/{c=substr($0,3)} /^U:/{u=substr($0,3)} /^$/{out()} END{out()}' "$W/tmp/kept" "$db"

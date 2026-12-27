@@ -47,13 +47,14 @@ FAT32 でフォーマットした USB メモリや SSD に、ファイルをコ�
 
 ## 作り方
 
-x86_64 の Linux で、root で実行します。curl、gpgv、xz、squashfs-tools、zstd、kmod、cpio、zip、pax-utils が必要です。
+x86_64 の Linux で、root で実行します。curl、gpgv、xz、squashfs-tools、zstd、kmod、cpio、pax-utils、python3 が必要です。
 
 ```bash
 ./build.sh
 ```
 
 `dist/alpine-kiosk.zip` (約 550MB) ができます。`ZLEVEL=9 ./build.sh` とすると、圧縮を弱めて短い時間で試せます。
+`SOURCES=1 ./build.sh` とすると、GPL などの部品のソースも `dist/sources/` に集めます (約 2GB)。
 `ID=20270101` のように指定すると、版の名前を決められます (指定しなければ作った日付)。
 
 ## 仕組み
@@ -69,6 +70,7 @@ x86_64 の Linux で、root で実行します。curl、gpgv、xz、squashfs-too
 | `kiosk/<版>/system.sfs` | Alpine Linux、画面、設定アプリ |
 | `kiosk/<版>/browser.sfs` | Chromium |
 | `kiosk/<版>/base.sfs` | ドライバー、ファームウェア、日本語フォント、Mozc |
+| `licenses/` | 入っている部品の一覧と、ライセンスの文書 |
 | `kiosk/state` | 自動更新の記録 |
 | `kiosk.conf`、`pin.dat`、`splash.png`、`certs/` | 設定、PIN、起動中の画像、追加の証明書 |
 
@@ -107,3 +109,18 @@ PC に入っている Microsoft の鍵 → shim → Debian の鍵 → systemd-bo
 ## 取り扱いの注意
 
 `kiosk.conf` には Wi-Fi のパスワードがそのまま入ります。設定済みの `kiosk.conf` や `pin.dat` を、このリポジトリに入れないでください。
+
+## ライセンス
+
+このリポジトリのプログラムと文書は [MIT ライセンス](LICENSE) です。Copyright (c) 2026 Jun Suzuki
+
+配布用の zip には、ほかの人が作ったソフトウェア (Linux、Alpine Linux のパッケージ、Chromium、フォント、機器のファームウェアなど) が入っています。
+それぞれのライセンスに従います。MIT ライセンスになるのは、このリポジトリのファイルだけです。
+
+- 部品の一覧は [docs/components.txt](docs/components.txt) と zip の `licenses/COMPONENTS.txt`、ライセンスの文書は `licenses/LICENSES.txt` にあります。
+- Chromium の中で使われている部品の表示は、ブラウザで `chrome://credits` を開くと見られます。
+- GPL や LGPL などの部品のソースは、同じリリースに `sources-*.tar` として添付します。
+- DVD の読み取りと、H.264 / H.265 の書き出しに使うライブラリ (libdvdcss、libdvdread、libdvdnav、x264、x265) は入れていません。動画の再生には影響しません。
+- H.264、H.265、AAC の再生機能には、著作権とは別に特許があります。大量に配布する場合や製品に組み込む場合は、必要な許諾を確かめてください。
+
+Chromium、Alpine Linux、Debian などの名前は、それぞれの権利者の商標です。このソフトウェアは、各プロジェクトの公式の製品ではありません。

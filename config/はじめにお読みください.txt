@@ -54,3 +54,9 @@
  ドライブには 4GB ほどの空きが必要です (メモリーが 6GB 以上の PC では 1GB で足ります)。
  COPY_TO_RAM=yes にした場合は自動更新できません。
  Mozc とフォント、設定アプリ、右上の状態表示は自動更新の対象外です。
+
+■ ライセンス
+ licenses フォルダーに、入っている部品の一覧 (COMPONENTS.txt) とライセンスの文書 (LICENSES.txt) があります。
+ このキオスク自体のプログラムは MIT ライセンスです。Copyright (c) 2026 Jun Suzuki
+ ほかの人に渡すときは、licenses フォルダーも一緒に渡してください。
+ 部品のソースは https://github.com/e-donkun/alpine-chromium-kiosk/releases で配布しています。

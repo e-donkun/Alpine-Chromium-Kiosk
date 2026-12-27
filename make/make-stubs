@@ -1,0 +1,13 @@
+#!/bin/bash
+# 使い方: make-stubs <gcc と ffmpeg を入れたルート> <出力先>
+# 動画部品 (ffmpeg) は、キオスクで使わない DVD の読み取りと x264/x265 の書き出し用ライブラリがないと起動できない。
+# 配布物に入れないため、名前だけがそろった中身のない代わりを作る。呼ばれても「できない」と答える
+set -euo pipefail
+r=$1 out=$2; rm -rf "$out"; mkdir -p "$out"
+for l in libdvdread libdvdnav libx264 libx265; do
+  so=$(cd "$r/usr/lib"; ls $l.so.* | sort | head -1)
+  chroot "$r" /bin/sh -c "nm -D --undefined-only /usr/lib/libavcodec.so.* /usr/lib/libavformat.so.* 2>/dev/null; echo ==; nm -D --defined-only /usr/lib/$so" |
+    awk '/^==$/{h=1;next} { sub(/@.*/, "", $NF) } !h{ if (NF==2) need[$2]=1; next } ($3 in need) { if ($2 ~ /^[BDRVG]$/) print "char " $3 "[4096];"; else print "long " $3 "(void) { return 0; }" }' > "$r/tmp/stub.c"
+  [[ -s $r/tmp/stub.c ]] || { echo "代わりを作れません: $so" >&2; exit 1; }
+  chroot "$r" gcc -w -Os -s -fno-builtin -shared -fPIC -nostdlib -Wl,-soname,"$so" -o /tmp/stub.so /tmp/stub.c; mv "$r/tmp/stub.so" "$out/$so"
+done
