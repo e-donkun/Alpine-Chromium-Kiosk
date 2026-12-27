@@ -22,9 +22,13 @@ hostname "$(conf HOSTNAME kiosk | tr -cd 'A-Za-z0-9-')" >/dev/null
 
 # --- 時刻 ---
 ln -sf "/usr/share/zoneinfo/$(conf TIMEZONE Asia/Tokyo)" /etc/localtime
-# hwclock は割り込みを待てない機種で失敗するので sysfs から直接読む
+# PC 本体の時計が日本時間の場合は、そのことをカーネルにも伝える (--systz)。伝えないと、NTP で時刻が合ったあとに
+# カーネルが本体の時計を UTC で書き換え、Windows の時計が 9 時間遅れる。カーネルが受け付けるのは起動後の 1 回だけ。
+# 本体の時計は sysfs から読む (hwclock は割り込みを待てない機種で読み取りに失敗する)
 if [ "$(conf RTC_LOCALTIME yes)" = yes ] && [ -r /sys/class/rtc/rtc0/time ]; then
-	date -s "$(cat /sys/class/rtc/rtc0/date) $(cat /sys/class/rtc/rtc0/time)" >/dev/null
+	rtc="$(cat /sys/class/rtc/rtc0/date) $(cat /sys/class/rtc/rtc0/time)"
+	date -u -s "$rtc" >/dev/null
+	hwclock --systz --localtime || date -s "$rtc" >/dev/null
 fi
 
 /opt/kiosk/apply

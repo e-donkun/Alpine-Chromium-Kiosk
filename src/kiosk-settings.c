@@ -263,7 +263,7 @@ static GtkWidget *pin_page(void) {
 }
 
 /* ---- 設定フォーム ---- */
-static GtkWidget *f_mode, *f_bar, *f_allow, *f_idle, *f_off, *f_kb, *f_static, *f_ip, *f_gw, *f_dns,
+static GtkWidget *f_mode, *f_bar, *f_allow, *f_idle, *f_off, *f_kb, *f_rtc, *f_static, *f_ip, *f_gw, *f_dns,
 	*f_wifi, *f_ssid, *f_pass, *f_scan, *f_scanmsg, *f_proxy, *f_save;
 static int row;
 static void add(GtkWidget *g, const char *name, GtkWidget *w, const char *hint) {
@@ -336,8 +336,8 @@ static void on_power(GtkButton *b, gpointer d) {
 static void on_cancel(GtkButton *b, gpointer d) { (void)b; (void)d; quit(0); }
 
 static gboolean ip_ok(const char *s) { struct in_addr a; return inet_pton(AF_INET, s, &a) == 1; }
-/* 値を集めて検査。問題があれば説明文を返す */
-static const char *collect(gboolean *net) {
+/* 値を集めて検査。問題があれば説明文を返す。reboot = PC の再起動が必要な変更があった */
+static const char *collect(gboolean *reboot) {
 	#define TXT(w) g_strstrip(g_strdup(gtk_entry_get_text(GTK_ENTRY(w))))
 	char *url = TXT(f_url), *allow = TXT(f_allow), *ip = TXT(f_ip), *gw = TXT(f_gw), *dns = TXT(f_dns), *proxy = TXT(f_proxy);
 	const char *ssid = gtk_entry_get_text(GTK_ENTRY(gtk_bin_get_child(GTK_BIN(f_ssid)))), *pass = gtk_entry_get_text(GTK_ENTRY(f_pass));
@@ -359,22 +359,22 @@ static const char *collect(gboolean *net) {
 	char idle[8], off[8];
 	g_snprintf(idle, 8, "%d", gtk_spin_button_get_value_as_int(GTK_SPIN_BUTTON(f_idle)));
 	g_snprintf(off, 8, "%d", gtk_spin_button_get_value_as_int(GTK_SPIN_BUTTON(f_off)));
-	struct { const char *k, *v; gboolean net; } kv[] = {
+	struct { const char *k, *v; gboolean reboot; const char *def; } kv[] = {
 		{ "URL", url }, { "MODE", gtk_combo_box_get_active_id(GTK_COMBO_BOX(f_mode)) }, { "ALLOW_SITES", allow }, { "STATUS_BAR", gtk_combo_box_get_active_id(GTK_COMBO_BOX(f_bar)) },
-		{ "IDLE_RESET_MIN", idle }, { "SCREEN_OFF_MIN", off }, { "KEYBOARD", gtk_combo_box_get_active_id(GTK_COMBO_BOX(f_kb)) },
+		{ "IDLE_RESET_MIN", idle }, { "SCREEN_OFF_MIN", off }, { "KEYBOARD", gtk_combo_box_get_active_id(GTK_COMBO_BOX(f_kb)) }, { "RTC_LOCALTIME", gtk_combo_box_get_active_id(GTK_COMBO_BOX(f_rtc)), 1, "yes" },
 		{ "PROXY", proxy }, { "AUTO_UPDATE", gtk_combo_box_get_active_id(GTK_COMBO_BOX(f_upd)) }, { "WIFI_SSID", ssid, 1 }, { "WIFI_PASS", pass, 1 }, { "IP", ip, 1 }, { "GATEWAY", gw, 1 }, { "DNS", dns, 1 } };
 	for (guint i = 0; i < G_N_ELEMENTS(kv); i++) {
-		char *old = conf_get(kv[i].k, "");
-		if (kv[i].net && strcmp(old, kv[i].v)) *net = TRUE;
+		char *old = conf_get(kv[i].k, kv[i].def ? kv[i].def : "");
+		if (kv[i].reboot && strcmp(old, kv[i].v)) *reboot = TRUE;
 		if (strcmp(old, kv[i].v)) conf_set(kv[i].k, kv[i].v);
 		g_free(old);
 	}
 	return NULL;
 }
 static void on_save(GtkButton *b, gpointer d) {
-	(void)b; (void)d; gboolean net = FALSE;
+	(void)b; (void)d; gboolean reboot = FALSE;
 	char *backup = g_strdup(conf_text);
-	const char *err = collect(&net);
+	const char *err = collect(&reboot);
 	if (err) { show_msg(GTK_MESSAGE_WARNING, err); g_free(backup); return; }
 	int st = 1;
 	umask(077);
@@ -389,8 +389,8 @@ static void on_save(GtkButton *b, gpointer d) {
 		return;
 	}
 	g_free(backup);
-	if (net) show_msg(GTK_MESSAGE_INFO, "保存しました。ネットワークの設定を反映するため PC を再起動します。");
-	quit(net ? 11 : 10);
+	if (reboot) show_msg(GTK_MESSAGE_INFO, "保存しました。設定を反映するため PC を再起動します。");
+	quit(reboot ? 11 : 10);
 }
 static GtkWidget *button(const char *s, GCallback cb, gpointer d) {
 	GtkWidget *b = gtk_button_new_with_label(s); g_signal_connect(b, "clicked", cb, d);
@@ -501,6 +501,7 @@ static GtkWidget *form_page(void) {
 
 	g = page(nb, "端末");
 	add(g, "キーボード", f_kb = combo("KEYBOARD", "jp", (const char *const[]){ "jp", "日本語 (JIS)", "us", "英語 (US)", NULL }), NULL);
+	add(g, "PC 本体の時計", f_rtc = combo("RTC_LOCALTIME", "yes", (const char *const[]){ "yes", "日本時間", "no", "世界標準時", NULL }), "Windows でも使う PC は「日本時間」にします。画面の時計は、どちらでも日本時間です。");
 	add(g, "PIN", button("PIN を変更", G_CALLBACK(on_change_pin), NULL), NULL);
 	h = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
 	gtk_box_pack_start(GTK_BOX(h), button("電源を切る", G_CALLBACK(on_power), GINT_TO_POINTER(12)), 0, 0, 0);
